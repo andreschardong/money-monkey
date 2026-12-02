@@ -9,3 +9,7 @@
 tests/
 *.md
 .env
+# A SQLite database beside the sources holds real portfolios; it must never end up in an image.
+**/*.db
+**/*.db-wal
+**/*.db-shm

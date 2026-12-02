@@ -99,6 +99,37 @@ Settings that differ per machine go in a `.env` file next to `docker-compose.yml
 create an account, the optional Alpha Vantage backup key, the public address and passkey domain, and a real SMTP
 server once emails should leave this PC. After changing `.env`, run `docker compose up -d app`.
 
+### On SQLite instead of PostgreSQL
+
+Money Monkey can also keep everything in one SQLite file, with no database server to run: the same app and the
+same schema, chosen by one setting. PostgreSQL stays the default, and it is what the cloud set-up below uses.
+
+```powershell
+docker compose -f docker-compose.sqlite.yml up -d --build
+```
+
+Open <http://localhost:8091>; its inbox is <http://localhost:8026>. This is a stack of its own (`folio-sqlite`,
+other ports, its own data), so it runs beside the PostgreSQL one without touching it; set `FOLIO_SQLITE_PORT` to
+move it off 8091. The database is `/app/data/folio.db` in the Docker volume `folio-sqlite_folio-sqlite-data`, and
+the same `.env` applies. Signing in on one stack signs the browser out of the other, because both are `localhost`
+and share the session cookie's name.
+
+Anywhere else the setting is `Database__Provider=Sqlite`; `Database__SqliteFile` says where the file goes
+(`data/folio.db` under the working directory when it is not set), and the folder is created when missing.
+
+What to know before choosing it:
+
+- **One machine, a local disk.** SQLite lets one request write at a time and the others wait, which suits a
+  household. The file must be on the machine's own disk or a mounted volume, not a network share, so it does not
+  suit a host whose only lasting storage is a file share.
+- **The two databases are separate.** Nothing is copied when the setting changes. To move portfolios across, export
+  from one (Account, **Everything (JSON)**) and import into the other; accounts and passkeys are created again.
+- **Back up with `.\backup-sqlite.ps1`** (to `backups\folio-<timestamp>.db`), and restore with
+  `.\backup-sqlite.ps1 -Restore backups\folio-<timestamp>.db`, which replaces everything in the database. Both stop
+  the app for a moment: SQLite keeps the latest writes beside the file until it folds them in, so a copy taken
+  while the app runs can miss them.
+- **`docker compose -f docker-compose.sqlite.yml down -v` deletes that volume**, as it does for PostgreSQL.
+
 ## Sharing with someone else
 
 1. Add their email to `FOLIO_ALLOWED_EMAILS` in `.env` (comma-separated) and run `docker compose up -d app`.
@@ -157,10 +188,10 @@ every download, goes to the server.
 | Database and inbox | `docker compose up -d db mailpit` (PostgreSQL on `localhost:5434`, Mailpit on 1025/8025) |
 | API | `dotnet run --project src/Folio.Api` on <http://localhost:5080>; API explorer at `/scalar` |
 | Web | `cd web; npm install; npx ng serve` on <http://localhost:4200> (proxies `/api` to the API) |
-| Tests | `.\coverage.ps1` runs the engine and API tests (the API tests start PostgreSQL in Docker) under code coverage and fails below 100 % lines or branches; `cd web; npm run coverage` runs the web unit tests and fails below 100 % |
+| Tests | `.\coverage.ps1` runs the engine tests and the API tests under code coverage and fails below 100 % lines or branches. The API tests run twice, on PostgreSQL (started in Docker) and on SQLite; `FOLIO_TEST_DATABASE=sqlite` picks SQLite when running the test executable by hand. `cd web; npm run coverage` runs the web unit tests and fails below 100 % |
 | Lint and format | `dotnet format Folio.slnx --verify-no-changes` for the .NET code (rules in `.editorconfig`); `cd web; npm run lint`, `npm run format` (Prettier) and `npm run architecture` (atomic-design layering) for the web app |
 | Browser checks | `cd tests/browser; npm run account`, `trading`, `suggestions`, `sharing`, `screens`, `mobile` (phone-size screenshots into `shots/` plus an overflow report), `pwa` (manifest, service worker, downloads bypass the cache), `charts` (axes fit the data), `gains` (the Account page switch hides every gain and change figure; the loading spinners), `country` (a portfolio's country and the overview's split by country), `realestate` (a real-estate portfolio and the overview switch that leaves it out) against the running container; `live` checks the deployed site anonymously; `icons` re-renders the app icons from `web/public/favicon.svg` (registration must be open: an empty `FOLIO_ALLOWED_EMAILS` while they run) |
-| Migrations | `dotnet ef migrations add <Name> --project src/Folio.Api --output-dir Data/Migrations` (applied on start-up) |
+| Migrations | One set per database, both applied on start-up, so a schema change is added twice: `dotnet ef migrations add <Name> --project src/Folio.Api --context FolioDbContext --output-dir Data/Migrations` for PostgreSQL, then, with `$env:Database__Provider='Sqlite'`, `dotnet ef migrations add <Name> --project src/Folio.Api --context SqliteFolioDbContext --output-dir Data/Migrations/Sqlite` |
 
 The version number lives in `Directory.Build.props` (`<Version>`); bump it for a release. The API reports it at
 `/api/version` together with the commit and build time the image was built with, and the app shows it at the
@@ -177,10 +208,11 @@ The development API reads the Alpha Vantage key from user secrets:
 
 ```text
 src/Folio.Core   ledger engine: cost base, splits, entered cash, valuation, history, XIRR (no framework code)
-src/Folio.Api    ASP.NET Core API, EF Core + PostgreSQL, market data clients, daily refresh
+src/Folio.Api    ASP.NET Core API, EF Core on PostgreSQL or SQLite, market data clients, daily refresh
 web              Angular 22, Angular Material, ECharts, laid out as atomic design:
                    src/app/{atoms,molecules,organisms,templates,pages} plus core (services, models, formatting)
 tests            xUnit v3 + NSubstitute + Shouldly: engine tests, market-data client tests, API tests on a real PostgreSQL
+                 and again on SQLite
 ```
 
 ## How the numbers work
@@ -210,6 +242,7 @@ fills them in):
 | Variable | Value in the cloud |
 | --- | --- |
 | `ConnectionStrings__Folio` or `DATABASE_URL` | the PostgreSQL connection; a `postgresql://user:password@host:5432/db?sslmode=require` URL is accepted (its `require` becomes full certificate verification) |
+| `Database__Provider`, `Database__SqliteFile` | leave unset for PostgreSQL. `Sqlite` plus a file path on a mounted disk (`/app/data/folio.db`) replaces the connection above on a host with a real disk, such as a VPS; see [On SQLite instead of PostgreSQL](#on-sqlite-instead-of-postgresql) |
 | `Auth__PublicUrl` | `https://<host>`: where people open Money Monkey; emailed links point here, and passkeys check it |
 | `Auth__PasskeyDomain` | `<host>` (no scheme or port). Passkeys are bound to it: change it and everyone adds a new passkey |
 | `Auth__BehindProxy` | `true`: the host's proxy ends https, so the app must believe its forwarded headers |

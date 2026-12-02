@@ -520,3 +520,8 @@ android/captures/
 # Output of coverage.ps1; the settings file that drives it is source.
 /coverage/
 !coverage.settings.xml
+
+# SQLite database files (Database__Provider=Sqlite): they hold real portfolios, never source.
+*.db
+*.db-wal
+*.db-shm

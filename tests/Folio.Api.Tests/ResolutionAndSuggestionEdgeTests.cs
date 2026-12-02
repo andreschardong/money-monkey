@@ -38,6 +38,7 @@ public class ResolutionAndSuggestionEdgeTests(FolioApiFactory factory)
     [Fact]
     public async Task WhenTheSymbolCannotBeStored_ShouldFailAsAServerErrorAndStoreNothing()
     {
+        Assert.SkipWhen(FolioApiFactory.UsesSqlite, "SQLite does not enforce column lengths, so it stores the over-long symbol PostgreSQL refuses.");
         var (client, _) = await factory.NewAccountAsync();
         const string symbol = "A-SYMBOL-THAT-IS-FAR-TOO-LONG-FOR-THE-DATABASE";
 

@@ -10,15 +10,31 @@ namespace Folio.Api.Data;
 /// Accounts (ASP.NET Core Identity with passkeys), each account's portfolios, and the market data they share.
 /// Portfolios are filtered to the signed-in account, so a query can't reach someone else's by accident.
 /// </summary>
-public sealed class FolioDbContext(DbContextOptions<FolioDbContext> options, ICurrentUser currentUser)
-    : IdentityDbContext<AppUser>(options), IDataProtectionKeyContext
+/// <remarks>
+/// This type is the PostgreSQL context and owns the migrations in <c>Data/Migrations</c>. EF Core keeps one set of
+/// migrations per context type, so SQLite runs the same model as <see cref="SqliteFolioDbContext"/>, with its own
+/// set in <c>Data/Migrations/Sqlite</c>. Everything else asks for <see cref="FolioDbContext"/> and gets whichever
+/// one <c>Database:Provider</c> selected.
+/// </remarks>
+public class FolioDbContext : IdentityDbContext<AppUser>, IDataProtectionKeyContext
 {
+    private readonly ICurrentUser _currentUser;
+
+    public FolioDbContext(DbContextOptions<FolioDbContext> options, ICurrentUser currentUser)
+        : this((DbContextOptions)options, currentUser)
+    {
+    }
+
+    /// <summary>For a context of another engine, which brings options of its own type.</summary>
+    protected FolioDbContext(DbContextOptions options, ICurrentUser currentUser)
+        : base(options) => _currentUser = currentUser;
+
     public DbSet<Portfolio> Portfolios => Set<Portfolio>();
     public DbSet<EmailLink> EmailLinks => Set<EmailLink>();
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
     /// <summary>Read by the portfolio query filter on every query.</summary>
-    private string? CurrentUserId => currentUser.Id;
+    private string? CurrentUserId => _currentUser.Id;
     public DbSet<Security> Securities => Set<Security>();
     public DbSet<Transaction> Transactions => Set<Transaction>();
     public DbSet<CashBalance> CashBalances => Set<CashBalance>();

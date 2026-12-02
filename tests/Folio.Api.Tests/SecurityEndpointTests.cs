@@ -96,7 +96,7 @@ public class SecurityEndpointTests(FolioApiFactory factory)
     {
         var (client, _) = await factory.NewAccountAsync();
 
-        var results = await client.GetJsonAsync<List<SymbolMatchDto>>("/api/securities/search?q=Alias%20Destination");
+        var results = await client.GetJsonAsync<List<SymbolMatchDto>>("/api/securities/search?q=Never%20Stored");
 
         results.ShouldHaveSingleItem().SecurityId.ShouldBeNull();
     }

@@ -102,7 +102,7 @@ public class EfficiencyAndConcurrencyTests(FolioApiFactory factory)
 
         // Each write pauses after it starts reading the ledger, so without the portfolio lock both would read ten shares held.
         factory.Commands.BeforeReader = command =>
-            command.CommandText.Contains("max(t.sequence)", StringComparison.OrdinalIgnoreCase) ? Task.Delay(400, Ct) : Task.CompletedTask;
+            CommandHook.Runs(command, "max(t.sequence)") ? Task.Delay(400, Ct) : Task.CompletedTask;
         HttpResponseMessage[] responses;
         try
         {
@@ -130,7 +130,7 @@ public class EfficiencyAndConcurrencyTests(FolioApiFactory factory)
         var buy = new TransactionRequest(TransactionType.Buy, new DateOnly(2026, 2, 2), SecurityId: security.Id, Quantity: 1, Price: 100m);
 
         factory.Commands.BeforeReader = command =>
-            command.CommandText.Contains("max(t.sequence)", StringComparison.OrdinalIgnoreCase) ? Task.Delay(400, Ct) : Task.CompletedTask;
+            CommandHook.Runs(command, "max(t.sequence)") ? Task.Delay(400, Ct) : Task.CompletedTask;
         HttpResponseMessage[] responses;
         try
         {

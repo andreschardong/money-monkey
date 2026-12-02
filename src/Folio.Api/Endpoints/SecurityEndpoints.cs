@@ -58,10 +58,11 @@ public static class SecurityEndpoints
         if (query.Length == 0)
             return TypedResults.Ok(new List<SymbolMatchDto>());
 
-        // Manually priced securities only exist here, so they are matched locally first.
-        var pattern = $"%{query.Replace("%", "").Replace("_", "")}%";
+        // Manually priced securities only exist here, so they are matched locally first. Lower-casing both sides
+        // ignores case on PostgreSQL and SQLite alike (SQLite's lower() folds unaccented letters only).
+        var needle = query.Replace("%", "").Replace("_", "").ToLowerInvariant();
         var local = await db.Securities.AsNoTracking()
-            .Where(s => s.PriceSource == PriceSource.Manual && (EF.Functions.ILike(s.Symbol, pattern) || EF.Functions.ILike(s.Name, pattern)))
+            .Where(s => s.PriceSource == PriceSource.Manual && (s.Symbol.ToLower().Contains(needle) || s.Name.ToLower().Contains(needle)))
             .Take(5)
             .ToListAsync(ct);
         var results = local.Select(s => new SymbolMatchDto(s.Symbol, s.Name, "Manual price", s.AssetType, s.Id)).ToList();

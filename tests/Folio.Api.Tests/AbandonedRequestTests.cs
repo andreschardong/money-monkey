@@ -115,7 +115,7 @@ public class AbandonedRequestTests(FolioApiFactory factory)
     {
         var (client, _) = await factory.NewAccountAsync();
         factory.Commands.BeforeReader = command =>
-            command.CommandText.Contains("INSERT INTO securities", StringComparison.Ordinal) ? throw new IOException("connection lost") : Task.CompletedTask;
+            CommandHook.Runs(command, "INSERT INTO securities") ? throw new IOException("connection lost") : Task.CompletedTask;
         try
         {
             var response = await client.PostJsonAsync("/api/securities", new ResolveSecurityRequest("READERX", null));

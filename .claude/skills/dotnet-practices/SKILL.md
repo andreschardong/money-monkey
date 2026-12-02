@@ -26,9 +26,23 @@ description: Conventions for Money Monkey's .NET 10 API and ledger engine (src/)
   share and delete; "can edit" shares record transactions and cash; everything else is view-only and answers 403.
 - Writes to a portfolio go through `TransactionWriter`, which replays the whole ledger
   (`PortfolioLedger.Replay`) and refuses a change that would sell more than is held, with the reason.
-- Migrations: `dotnet ef migrations add <Name> --project src/Folio.Api --output-dir Data/Migrations`, applied at
-  start-up. Price and rate writes are upserts (`unnest ... ON CONFLICT`). Identity tables keep their PascalCase
-  names (`"AspNetUsers"`, lower-case columns).
+- Two engines, picked by `Database:Provider` in `Data/DatabaseSetup.cs`: PostgreSQL (the default) as
+  `FolioDbContext`, SQLite as `SqliteFolioDbContext`, a subclass that exists because EF Core keeps one set of
+  migrations per context type. Code asks for `FolioDbContext` and gets whichever was registered. Keep queries to
+  what both translate: no provider functions such as `EF.Functions.ILike`. SQLite has no native `decimal` or
+  `DateTimeOffset`: both are text there (the latter converted to UTC so it compares and sorts), and EF Core may
+  refuse a query that sorts or computes on a decimal column in SQL, so run the API tests on SQLite for any new
+  query. SQLite enforces neither column lengths nor the ten decimal places, so validate in code, not by the database.
+- Migrations, applied at start-up, are added to both sets:
+  `dotnet ef migrations add <Name> --project src/Folio.Api --context FolioDbContext --output-dir Data/Migrations`,
+  then with `$env:Database__Provider='Sqlite'` the same with `--context SqliteFolioDbContext --output-dir
+  Data/Migrations/Sqlite`. `dotnet ef migrations has-pending-model-changes --context <either>` confirms a set is
+  current. Identity tables keep their PascalCase names (`"AspNetUsers"`, lower-case columns).
+- SQL written by hand lives behind `IDatabaseDialect` (`PostgresDialect`, `SqliteDialect`): the price, rate and
+  corporate-action upserts (`unnest ... ON CONFLICT` on PostgreSQL, multi-row `VALUES ... ON CONFLICT` on SQLite),
+  the portfolio lock (`FOR UPDATE`; SQLite's single write lock, taken when a transaction begins, does the job
+  there) and recognising a unique violation. A new engine-specific statement is a new member with both
+  implementations and a test in `DatabaseDialectTests`.
 
 ## The engine (`src/Folio.Core`)
 
@@ -66,7 +80,11 @@ description: Conventions for Money Monkey's .NET 10 API and ledger engine (src/)
 - xunit v3 on Microsoft.Testing.Platform. Run the executables:
   `tests\Folio.Api.Tests\bin\Debug\net10.0\Folio.Api.Tests.exe -class Folio.Api.Tests.SharingApiTests` (or
   `dotnet run --project tests/Folio.Api.Tests`); `dotnet test` has reported zero tests with this SDK.
-- `FolioApiFactory` starts PostgreSQL in Docker, replaces quotes, rates and mail with fakes, fixes the clock at
+- The API suite runs on both engines: PostgreSQL by default, SQLite with `$env:FOLIO_TEST_DATABASE='sqlite'`
+  (a throwaway file, no Docker needed); `coverage.ps1` does both and gates on the merged report. A test that only
+  one engine can provoke says so with `Assert.SkipWhen(FolioApiFactory.UsesSqlite, reason)`; match SQL text with
+  `CommandHook.Runs`, and open a second connection with `factory.NewDbContext()`, never with a provider's own types.
+- `FolioApiFactory` starts PostgreSQL in Docker (or creates the SQLite file), replaces quotes, rates and mail with fakes, fixes the clock at
   `FolioApiFactory.Today`, signs clients in with `CreateSignedInClientAsync(email)`, and lets a test change
   configuration at runtime with `Settings.Set(...)`. `RestrictedFolioApiFactory` has an allowed list set.
 - Name new tests `When<Condition>_Should<Outcome>`, assert on status codes and the problem text people see, and cover the

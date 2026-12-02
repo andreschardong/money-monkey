@@ -3,9 +3,8 @@ using System.Net.Http.Json;
 using Folio.Api.Auth;
 using Folio.Api.Endpoints;
 using Folio.Core;
-using Microsoft.Extensions.Configuration;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Npgsql;
 
 namespace Folio.Api.Tests;
 
@@ -51,17 +50,14 @@ public class AccountEdgeCaseTests(FolioApiFactory factory) : IDisposable
         using var device = factory.CreateClient();
         (await device.PostJsonAsync("/api/auth/email-link", new EmailLinkRequest(email))).EnsureSuccessStatusCode();
         var token = factory.Mailer.LastTokenFor(email);
-        var connectionString = factory.Services.GetRequiredService<IConfiguration>().GetConnectionString("Folio")!;
         var intervened = false;
         factory.Commands.BeforeNonQuery = async command =>
         {
-            if (intervened || !command.CommandText.Contains("UPDATE email_links", StringComparison.Ordinal))
+            if (intervened || !CommandHook.Runs(command, "UPDATE email_links"))
                 return;
             intervened = true;
-            await using var connection = new NpgsqlConnection(connectionString);
-            await connection.OpenAsync(Ct);
-            await using var rival = new NpgsqlCommand("UPDATE email_links SET used_at = now() WHERE used_at IS NULL", connection);
-            await rival.ExecuteNonQueryAsync(Ct);
+            await using var rival = factory.NewDbContext();
+            await rival.EmailLinks.Where(l => l.UsedAt == null).ExecuteUpdateAsync(set => set.SetProperty(l => l.UsedAt, factory.Time.GetUtcNow()), Ct);
         };
 
         var response = await device.PostJsonAsync("/api/auth/email-link/verify", new VerifyEmailLinkRequest(token));

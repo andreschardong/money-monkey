@@ -26,8 +26,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends libgssapi-krb5-
 WORKDIR /app
 COPY --from=api /app ./
 COPY --from=web /web/dist/folio-web/browser ./wwwroot
-# Daily log files go here (bind-mounted by docker compose; ephemeral on a cloud host).
-RUN mkdir -p /app/logs && chown $APP_UID /app/logs
+# Daily log files go here (bind-mounted by docker compose; ephemeral on a cloud host). With Database__Provider=Sqlite
+# the database file goes in /app/data: mount a volume there, or it is lost with the container.
+RUN mkdir -p /app/logs /app/data && chown $APP_UID /app/logs /app/data
 ARG BUILD_DATE=
 ENV App__BuiltAt=$BUILD_DATE
 ENV ASPNETCORE_HTTP_PORTS=8080

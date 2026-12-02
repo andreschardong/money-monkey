@@ -4,13 +4,13 @@ using Folio.Api.Data;
 using Folio.Core;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
-using Npgsql;
 
 namespace Folio.Api.MarketData;
 
 /// <summary>Stores securities, daily closes, corporate actions and exchange rates, and runs the daily refresh.</summary>
 public sealed class MarketDataService(
     FolioDbContext db,
+    IDatabaseDialect dialect,
     IQuoteProvider quotes,
     IFallbackQuoteProvider fallback,
     IFxProvider fxProvider,
@@ -75,7 +75,7 @@ public sealed class MarketDataService(
         {
             await db.SaveChangesAsync(ct);
         }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        catch (DbUpdateException ex) when (dialect.IsUniqueViolation(ex))
         {
             // Another request stored the same symbol a moment ago.
             db.Entry(security).State = EntityState.Detached;
@@ -344,30 +344,12 @@ public sealed class MarketDataService(
         await UpsertBarsAsync(security.Id, history.Bars, PriceSource.Yahoo, ct);
 
         var actions = history.Splits
-            .Select(a => (a.Date, Kind: CorporateActionKind.Split, a.Numerator, a.Denominator, Amount: 0m))
-            .Concat(history.Dividends.Select(d => (d.Date, Kind: CorporateActionKind.Dividend, Numerator: 0m, Denominator: 0m, d.Amount)))
+            .Select(a => new CorporateAction { SecurityId = security.Id, Date = a.Date, Kind = CorporateActionKind.Split, Numerator = a.Numerator, Denominator = a.Denominator })
+            .Concat(history.Dividends.Select(d => new CorporateAction { SecurityId = security.Id, Date = d.Date, Kind = CorporateActionKind.Dividend, Amount = d.Amount }))
             .DistinctBy(a => (a.Date, a.Kind))
             .ToList();
         if (actions.Count > 0)
-        {
-            await db.Database.ExecuteSqlRawAsync(
-                """
-                INSERT INTO corporate_actions (security_id, date, kind, numerator, denominator, amount)
-                SELECT @security_id, t.date, t.kind, t.numerator, t.denominator, t.amount
-                FROM unnest(@dates, @kinds, @numerators, @denominators, @amounts) AS t(date, kind, numerator, denominator, amount)
-                ON CONFLICT (security_id, date, kind) DO UPDATE
-                SET numerator = EXCLUDED.numerator, denominator = EXCLUDED.denominator, amount = EXCLUDED.amount
-                """,
-                [
-                    new NpgsqlParameter("security_id", security.Id),
-                    new NpgsqlParameter("dates", actions.Select(a => a.Date).ToArray()),
-                    new NpgsqlParameter("kinds", actions.Select(a => a.Kind.ToString()).ToArray()),
-                    new NpgsqlParameter("numerators", actions.Select(a => a.Numerator).ToArray()),
-                    new NpgsqlParameter("denominators", actions.Select(a => a.Denominator).ToArray()),
-                    new NpgsqlParameter("amounts", actions.Select(a => a.Amount).ToArray()),
-                ],
-                ct);
-        }
+            await dialect.UpsertCorporateActionsAsync(actions, ct);
 
         if (!string.IsNullOrWhiteSpace(history.Info.Name))
             security.Name = Truncate(history.Info.Name, 200);
@@ -375,57 +357,30 @@ public sealed class MarketDataService(
         security.LastRefreshError = null;
     }
 
-    /// <summary>
-    /// Inserts or corrects daily closes in one statement. Upserting (rather than read-then-insert) keeps a refresh and a
-    /// transaction that loads the same history at the same moment from colliding on the primary key.
-    /// </summary>
+    /// <summary>Inserts or corrects daily closes, keeping one close per date.</summary>
     private async Task UpsertBarsAsync(Guid securityId, IReadOnlyList<PricePoint> bars, PriceSource source, CancellationToken ct)
     {
         if (bars.Count == 0)
             return;
 
-        var unique = bars.DistinctBy(b => b.Date).ToList();
-        await db.Database.ExecuteSqlRawAsync(
-            """
-            INSERT INTO price_bars (security_id, date, close, source)
-            SELECT @security_id, t.date, t.close, @source
-            FROM unnest(@dates, @closes) AS t(date, close)
-            ON CONFLICT (security_id, date) DO UPDATE
-            SET close = EXCLUDED.close, source = EXCLUDED.source
-            WHERE price_bars.close IS DISTINCT FROM EXCLUDED.close OR price_bars.source IS DISTINCT FROM EXCLUDED.source
-            """,
-            [
-                new NpgsqlParameter("security_id", securityId),
-                new NpgsqlParameter("source", source.ToString()),
-                new NpgsqlParameter("dates", unique.Select(b => b.Date).ToArray()),
-                new NpgsqlParameter("closes", unique.Select(b => b.Close).ToArray()),
-            ],
-            ct);
+        var unique = bars
+            .DistinctBy(b => b.Date)
+            .Select(b => new PriceBar { SecurityId = securityId, Date = b.Date, Close = b.Close, Source = source })
+            .ToList();
+        await dialect.UpsertPriceBarsAsync(unique, ct);
     }
 
     /// <summary>Upserts exchange rates; returns how many were new or changed.</summary>
     private async Task<int> StoreFxAsync(IReadOnlyList<FxObservation> observations, CancellationToken ct)
     {
-        var unique = observations.DistinctBy(o => (o.Currency, o.Date)).ToList();
+        var unique = observations
+            .DistinctBy(o => (o.Currency, o.Date))
+            .Select(o => new FxRate { Currency = o.Currency, Date = o.Date, CadPerUnit = o.CadPerUnit, Source = o.Source })
+            .ToList();
         if (unique.Count == 0)
             return 0;
 
-        return await db.Database.ExecuteSqlRawAsync(
-            """
-            INSERT INTO fx_rates (currency, date, cad_per_unit, source)
-            SELECT t.currency, t.date, t.rate, t.source
-            FROM unnest(@currencies, @dates, @rates, @sources) AS t(currency, date, rate, source)
-            ON CONFLICT (currency, date) DO UPDATE
-            SET cad_per_unit = EXCLUDED.cad_per_unit, source = EXCLUDED.source
-            WHERE fx_rates.cad_per_unit IS DISTINCT FROM EXCLUDED.cad_per_unit
-            """,
-            [
-                new NpgsqlParameter("currencies", unique.Select(o => o.Currency).ToArray()),
-                new NpgsqlParameter("dates", unique.Select(o => o.Date).ToArray()),
-                new NpgsqlParameter("rates", unique.Select(o => o.CadPerUnit).ToArray()),
-                new NpgsqlParameter("sources", unique.Select(o => o.Source).ToArray()),
-            ],
-            ct);
+        return await dialect.UpsertFxRatesAsync(unique, ct);
     }
 
     private static string Truncate(string text, int length) => text.Length <= length ? text : text[..length];
