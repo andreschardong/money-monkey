@@ -19,7 +19,8 @@ Project skills with the conventions to follow: `.claude/skills/angular-practices
 | Web architecture | `cd web; npm run architecture` fails on a layer importing from a layer above it, or a component without its spec. |
 | Browser checks | `cd tests/browser; npm run account`, `trading`, `suggestions`, `sharing`, `mobile`, `pwa`, `charts`, `gains`, `country`, `realestate`, `screens` against `http://localhost:8090` with registration open (below) |
 | Local container | `docker compose up -d --build app` (database and Mailpit stay up); `docker compose restart app` resets the email rate limiter |
-| Cloud | `.\deploy\azure\push-image.ps1` then `.\deploy\azure\deploy.ps1 -Image <printed tag>`; `bind-domain.ps1` for the host name. Values come from `.env`. |
+| Server (live) | `.\deploy\server\build.ps1`, upload `release\folio-release.tgz` and `deploy\server\install.sh` to the server's `/tmp`, run `sudo bash /tmp/install.sh` there; README "On a server of your own". Server commands are the owner's to run unless asked otherwise. |
+| Azure (retired) | `.\deploy\azure\push-image.ps1` then `.\deploy\azure\deploy.ps1 -Image <printed tag>`; kept as an alternative, no longer deployed. |
 
 ## Rules
 
@@ -43,8 +44,8 @@ Project skills with the conventions to follow: `.claude/skills/angular-practices
   Never commit it, print it, or hard-code its values into scripts or docs.
 - Browser checks create throwaway accounts, so the allowed list must be empty while they run:
   `$env:FOLIO_ALLOWED_EMAILS=''; docker compose up -d app`, and afterwards `docker compose up -d app` from a
-  fresh shell to restore the list from `.env`. The cloud list is read from the app on publish and must never be
-  reset by a deploy.
+  fresh shell to restore the list from `.env`. The live list is in the server's `/etc/folio/folio.env`, which a
+  deploy never replaces.
 - The content security policy forbids inline scripts: no `<script>` in `index.html`, no inline event handlers,
   and the production build keeps `inlineCritical: false` (Angular's critical-CSS inliner would otherwise leave the
   stylesheet unloaded).

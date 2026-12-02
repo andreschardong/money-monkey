@@ -96,6 +96,7 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.Cookie.Name = "folio.session";
     options.Cookie.HttpOnly = true;
     options.Cookie.SameSite = SameSiteMode.Strict;
+    options.Cookie.Domain = AuthOptions.SessionCookieDomain(builder.Configuration["Auth:CookieDomain"], publicUrl);
     options.Cookie.SecurePolicy = publicUrl.StartsWith("https", StringComparison.OrdinalIgnoreCase)
         ? CookieSecurePolicy.Always
         : CookieSecurePolicy.SameAsRequest;
@@ -262,6 +263,8 @@ app.UseSerilogRequestLogging(options =>
     options.GetLevel = (http, _, error) =>
         http.Response.StatusCode == 499 ? LogEventLevel.Debug
         : error is not null || http.Response.StatusCode >= 500 ? LogEventLevel.Error
+        // A proxy guarding another app asks this once for every request it lets through.
+        : http.Request.Path.StartsWithSegments(AuthEndpoints.SessionPath) ? LogEventLevel.Debug
         : http.Request.Path.StartsWithSegments("/api") ? LogEventLevel.Information
         : LogEventLevel.Debug;
 });

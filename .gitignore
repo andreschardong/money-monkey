@@ -525,3 +525,6 @@ android/captures/
 *.db
 *.db-wal
 *.db-shm
+
+# Server releases built by deploy/server/build.ps1 (the settings file in there is personal)
+/release/

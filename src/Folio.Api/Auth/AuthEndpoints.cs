@@ -39,6 +39,12 @@ public static class AuthEndpoints
     public const string VerifyRateLimit = "verify";
     private const int MaxPasskeys = 10;
 
+    /// <summary>
+    /// Answers 204 to a signed-in caller and 401 to anyone else. A reverse proxy asks it before letting a request
+    /// through to another app kept behind this sign-in (see <see cref="AuthOptions.CookieDomain"/>).
+    /// </summary>
+    public const string SessionPath = "/api/account/session";
+
     public static void MapAuthEndpoints(this IEndpointRouteBuilder api)
     {
         var auth = api.MapGroup("/auth").WithTags("Sign-in").AllowAnonymous();
@@ -50,6 +56,7 @@ public static class AuthEndpoints
         auth.MapPost("/sign-out", SignOut);
 
         var account = api.MapGroup("/account").WithTags("Account");
+        account.MapGet("/session", () => TypedResults.NoContent());
         account.MapGet("/passkeys", ListPasskeys);
         account.MapPost("/passkeys/options", PasskeyCreationOptions);
         account.MapPost("/passkeys", AddPasskey);

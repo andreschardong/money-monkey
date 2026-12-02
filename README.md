@@ -195,8 +195,8 @@ every download, goes to the server.
 
 The version number lives in `Directory.Build.props` (`<Version>`); bump it for a release. The API reports it at
 `/api/version` together with the commit and build time the image was built with, and the app shows it at the
-bottom of the navigation and on the Account page. Images built by `deploy/azure/push-image.ps1` or CI carry the
-commit and build time; a plain `docker compose up --build` doesn't pass them, so the local app shows the version
+bottom of the navigation and on the Account page. Builds made by `deploy/server/build.ps1`,
+`deploy/azure/push-image.ps1` or CI carry the commit and build time; a plain `docker compose up --build` doesn't pass them, so the local app shows the version
 alone.
 
 The production build keeps critical-CSS inlining off (`inlineCritical: false` in `angular.json`): Angular's
@@ -247,6 +247,7 @@ fills them in):
 | `Auth__PasskeyDomain` | `<host>` (no scheme or port). Passkeys are bound to it: change it and everyone adds a new passkey |
 | `Auth__BehindProxy` | `true`: the host's proxy ends https, so the app must believe its forwarded headers |
 | `Auth__AllowedEmails` | the two or three addresses that may use the app; enforced on every API request |
+| `Auth__CookieDomain` | usually empty. A parent of the host name (`example.com`) shares the session cookie with the other names under it, so another app there can use this sign-in; see [On a server of your own](#on-a-server-of-your-own-the-chosen-set-up) |
 | `Auth__InboxUrl` | empty (no Mailpit in the cloud) |
 | `Email__Host`, `Email__Port`, `Email__Security`, `Email__User`, `Email__Password`, `Email__From` | an SMTP account; `Email__Security` is `StartTls` for port 587 or `SslOnConnect` for 465 |
 | `MarketData__AlphaVantageApiKey` | optional backup quotes |
@@ -261,7 +262,41 @@ and Hobby plans** (Pro, about $20 a month, allows it). Fly.io, Render, Cloud Run
 so with Gmail the choice is Railway Pro or one of those; a transactional-email HTTP API (Brevo, Resend, Postmark)
 is the other way around the block and would need a small addition to the mailer.
 
-### Azure, free: Container Apps + Neon (the chosen set-up)
+### On a server of your own (the chosen set-up)
+
+A small Linux VPS (1 GB of memory is enough; AlmaLinux/RHEL 9 or Ubuntu/Debian) runs Money Monkey on SQLite with
+no Docker and no database server: the app is a systemd service with its own .NET runtime, nginx sits in front of
+it on the machine only, and a Cloudflare Tunnel brings the host name to nginx. The tunnel needs no open port, so it
+also works on a VPS behind its provider's shared address, and Cloudflare holds the https certificate. The app runs
+all the time, so the evening refresh runs on time, and a timer backs the database up every night.
+
+1. `.\deploy\server\build.ps1` builds the web app and a self-contained Linux build into `release\folio-release.tgz`,
+   and writes `release\folio.env`: the settings, filled from `.env` (host name, Gmail sender, allowed list, Android
+   app builds, Alpha Vantage key). Type the Gmail app password into it. `-CookieDomain example.com` lets another app
+   on a sibling name (such as a stock screener at `stocks.example.com`) sit behind this sign-in; see below.
+2. `scp release\folio-release.tgz release\folio.env deploy\server\install.sh <user>@<server>:/tmp/`, then
+   `ssh <user>@<server> "sudo bash /tmp/install.sh"`. It installs nginx and SQLite, adds 2 GB of swap when there is
+   none, creates the `folio` service on `127.0.0.1:8090` with its database in `/var/lib/folio`, nginx on
+   `127.0.0.1:8080`, and the nightly backup (03:30, kept 30 days in `/var/backups/folio`). Settings go to
+   `/etc/folio/folio.env` (readable by root only) on the first install and are never replaced after that.
+3. In the Cloudflare dashboard, **Zero Trust → Networks → Tunnels → Create a tunnel** (Cloudflared), and run the
+   install command it shows on the server. Then the tunnel's **Routes → Add route → Published application**: the
+   host name, service `http://localhost:8080` (typed, not pasted). If the name already has an A record, Cloudflare
+   does not add its own: replace it with a proxied CNAME to `<tunnel id>.cfargotunnel.com`.
+4. Open the address, sign in with an email link, add a passkey, Account → Import the JSON exported from this PC.
+
+Updates later: step 1, then upload only `folio-release.tgz` and `install.sh` and run the script again; it backs the
+database up before swapping the app in. Logs: `journalctl -u folio -f`. Change a setting with
+`sudo nano /etc/folio/folio.env`, then `sudo systemctl restart folio`. A backup on demand:
+`sudo runuser -u folio -- folio-backup`; put one back with `sudo folio-restore /var/backups/folio/<file>.db`. Copy a
+backup off the server now and then (`scp <user>@<server>:/var/backups/folio/<file>.db backups\`).
+
+**Another app behind this sign-in.** `GET /api/account/session` answers 204 to a signed-in visitor and 401
+otherwise, so nginx's `auth_request` can guard another site on the same server with it. The session cookie has to
+reach that site too: `Auth__CookieDomain` set to the parent domain (`example.com`) shares it with every name under
+it, so set it only on a domain whose sites you trust. Left empty, the cookie stays on Money Monkey's own name.
+
+### Azure, free: Container Apps + Neon
 
 Azure Container Apps on the consumption plan scales to zero and has a permanent monthly free grant (180,000
 vCPU-seconds, 360,000 GiB-seconds, 2 million requests) that a personal app stays inside; custom domain and managed
