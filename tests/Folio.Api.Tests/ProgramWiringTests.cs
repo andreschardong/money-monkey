@@ -120,6 +120,7 @@ public class ProgramWiringTests(FolioApiFactory factory)
         (options.Cookie.Name, options.Cookie.HttpOnly, options.Cookie.SameSite, options.ExpireTimeSpan, options.SlidingExpiration)
             .ShouldBe(("folio.session", true, SameSiteMode.Strict, TimeSpan.FromDays(30), true));
         options.Cookie.SecurePolicy.ShouldBe(CookieSecurePolicy.SameAsRequest);
+        options.Cookie.Domain.ShouldBeNull();
         (await client.GetStringAsync("/api/auth/me", Ct)).ShouldContain("signedIn");
     }
 }
@@ -131,6 +132,7 @@ public sealed class CloudStyleFactory : FolioApiFactory
     {
         builder.UseSetting("Auth:PublicUrl", "https://folio.example/");
         builder.UseSetting("Auth:PasskeyDomain", "folio.example");
+        builder.UseSetting("Auth:CookieDomain", "folio.example");
         builder.UseSetting("PORT", "18123");
         builder.UseSetting("Auth:TrustedProxies:0", "10.1.2.3");
     }
@@ -153,6 +155,25 @@ public class CloudStyleTests(CloudStyleFactory factory) : IClassFixture<CloudSty
         response.Headers.GetValues("Set-Cookie").Single(c => c.StartsWith("folio.session=", StringComparison.Ordinal)).ToLowerInvariant().ShouldContain("secure");
         factory.Services.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>().Get(IdentityConstants.ApplicationScheme)
             .Cookie.SecurePolicy.ShouldBe(CookieSecurePolicy.Always);
+    }
+
+    [Fact]
+    public async Task WhenACookieDomainIsConfigured_ShouldShareTheSessionWithHostsUnderIt()
+    {
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://folio.example") });
+        var email = $"cloud-{Guid.NewGuid():N}@example.com";
+        (await client.PostAsJsonAsync("/api/auth/email-link", new { email }, Ct)).EnsureSuccessStatusCode();
+        var signIn = await client.PostAsJsonAsync("/api/auth/email-link/verify", new { token = factory.Mailer.LastTokenFor(email) }, Ct);
+        var cookie = signIn.Headers.GetValues("Set-Cookie").Single(c => c.StartsWith("folio.session=", StringComparison.Ordinal));
+        // What a proxy in front of an app at a sub-address forwards: the visitor's cookie, under that app's host name.
+        using var proxy = factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://stocks.folio.example"), HandleCookies = false });
+        using var check = new HttpRequestMessage(HttpMethod.Get, AuthEndpoints.SessionPath);
+        check.Headers.Add("Cookie", cookie.Split(';')[0]);
+
+        var answer = await proxy.SendAsync(check, Ct);
+
+        cookie.ToLowerInvariant().ShouldContain("domain=folio.example");
+        answer.StatusCode.ShouldBe(HttpStatusCode.NoContent);
     }
 
     [Fact]

@@ -44,6 +44,31 @@ public class AccountEndpointTests(FolioApiFactory factory) : IDisposable
     }
 
     [Fact]
+    public async Task WhenTheSessionIsChecked_ShouldAnswer204WhenSignedInAnd401Otherwise()
+    {
+        var (signedIn, _) = await factory.NewAccountAsync();
+        using var anonymous = factory.CreateClient();
+
+        var allowed = await signedIn.GetResponseAsync(AuthEndpoints.SessionPath);
+        var refused = await anonymous.GetResponseAsync(AuthEndpoints.SessionPath);
+
+        allowed.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        refused.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        refused.Headers.Location.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task WhenTheSessionIsCheckedForAnAddressTakenOffTheList_ShouldAnswer401()
+    {
+        var (client, _) = await factory.NewAccountAsync();
+        (await client.GetResponseAsync(AuthEndpoints.SessionPath)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        factory.Settings.Set("Auth:AllowedEmails", "someone-else@example.com");
+
+        (await client.GetResponseAsync(AuthEndpoints.SessionPath)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
     public async Task WhenThePasskeyBelongsToAnAddressOffTheList_ShouldNotSignItIn()
     {
         var (_, email) = await factory.NewAccountAsync();

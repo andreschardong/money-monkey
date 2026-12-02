@@ -67,6 +67,33 @@ public sealed class AuthOptions
     /// <summary>Android app builds trusted for passkeys and sign-in links; see <see cref="AndroidApp"/>. Empty means none.</summary>
     public string AndroidApps { get; set; } = string.Empty;
 
+    /// <summary>
+    /// Shares the session cookie with this domain and its subdomains, so a reverse proxy can keep another app on a
+    /// name under it behind this sign-in by asking GET /api/account/session. Empty keeps the cookie with the app's
+    /// own host alone. Every host under the domain receives the cookie, so name the narrowest one that works.
+    /// </summary>
+    public string CookieDomain { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The Domain attribute of the session cookie, or null to leave the cookie with the host that set it. Refuses a
+    /// domain the public address is not part of: a browser would drop that cookie and nobody could sign in.
+    /// </summary>
+    public static string? SessionCookieDomain(string? configured, string publicUrl)
+    {
+        var domain = configured?.Trim().TrimStart('.').ToLowerInvariant();
+        if (string.IsNullOrEmpty(domain))
+            return null;
+
+        var host = new Uri(publicUrl).Host;
+        if (host != domain && !host.EndsWith($".{domain}", StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException(
+                $"Auth:CookieDomain '{domain}' must be the host of Auth:PublicUrl ({host}) or a parent of it.");
+        }
+
+        return domain;
+    }
+
     public IReadOnlyList<string> AllowedEmailList =>
         AllowedEmails.Split([',', ';', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 

@@ -37,6 +37,34 @@ public class AuthSupportTests
         text.ShouldContain("If you didn't ask to sign in, ignore this email.");
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("  ")]
+    public void WhenNoCookieDomainIsConfigured_ShouldLeaveTheSessionCookieWithItsHost(string? configured) =>
+        AuthOptions.SessionCookieDomain(configured, "https://money.example.com").ShouldBeNull();
+
+    [Theory]
+    [InlineData("money.example.com")]
+    [InlineData(" .Money.Example.com ")]
+    public void WhenTheCookieDomainIsThePublicHost_ShouldShareTheSessionCookieWithItsSubdomains(string configured) =>
+        AuthOptions.SessionCookieDomain(configured, "https://money.example.com/").ShouldBe("money.example.com");
+
+    [Fact]
+    public void WhenTheCookieDomainIsAParentOfThePublicHost_ShouldAcceptIt() =>
+        AuthOptions.SessionCookieDomain("example.com", "https://money.example.com").ShouldBe("example.com");
+
+    [Theory]
+    [InlineData("stocks.example.com")]
+    [InlineData("ample.com")]
+    [InlineData("app.money.example.com")]
+    public void WhenTheCookieDomainDoesNotCoverThePublicHost_ShouldRefuseToStart(string configured)
+    {
+        var error = Should.Throw<InvalidOperationException>(() => AuthOptions.SessionCookieDomain(configured, "https://money.example.com"));
+
+        error.Message.ShouldBe($"Auth:CookieDomain '{configured}' must be the host of Auth:PublicUrl (money.example.com) or a parent of it.");
+    }
+
     [Fact]
     public void WhenEmailListIsEmpty_ShouldAllowAnyone()
     {
