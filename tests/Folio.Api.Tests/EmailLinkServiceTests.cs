@@ -5,10 +5,8 @@ using Folio.Api.Auth;
 using Folio.Api.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
-using Npgsql;
 using NSubstitute;
 
 namespace Folio.Api.Tests;
@@ -98,10 +96,8 @@ public class EmailLinkServiceTests(FolioApiFactory factory)
         var (userId, _) = await NewUserAsync();
         var token = $"race-{Guid.NewGuid():N}";
         var linkId = await SeedLinkAsync(userId, token, TimeSpan.FromMinutes(5));
-        var connectionString = factory.Services.GetRequiredService<IConfiguration>().GetConnectionString("Folio")!;
-        var interceptor = new ClaimFirstInterceptor(connectionString, linkId);
-        var options = new DbContextOptionsBuilder<FolioDbContext>().UseNpgsql(connectionString).UseSnakeCaseNamingConvention().AddInterceptors(interceptor).Options;
-        await using var db = new FolioDbContext(options, Substitute.For<ICurrentUser>());
+        var interceptor = new ClaimFirstInterceptor(factory, linkId);
+        await using var db = factory.NewDbContext(interceptor);
         var service = new EmailLinkService(db, Substitute.For<IMailer>(), Options.Create(new AuthOptions()), factory.Time);
 
         var redeemed = await service.RedeemAsync(token, Ct);
@@ -153,21 +149,19 @@ public class EmailLinkServiceTests(FolioApiFactory factory)
     }
 
     /// <summary>Marks the link as used on a separate connection just before the first update of an email link.</summary>
-    private sealed class ClaimFirstInterceptor(string connectionString, Guid linkId) : DbCommandInterceptor
+    private sealed class ClaimFirstInterceptor(FolioApiFactory factory, Guid linkId) : DbCommandInterceptor
     {
         public bool Intervened { get; private set; }
 
         public override async ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
             DbCommand command, CommandEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
         {
-            if (!Intervened && command.CommandText.Contains("UPDATE email_links", StringComparison.Ordinal))
+            if (!Intervened && CommandHook.Runs(command, "UPDATE email_links"))
             {
                 Intervened = true;
-                await using var connection = new NpgsqlConnection(connectionString);
-                await connection.OpenAsync(cancellationToken);
-                await using var rival = new NpgsqlCommand("UPDATE email_links SET used_at = now() WHERE id = @id", connection);
-                rival.Parameters.AddWithValue("id", linkId);
-                await rival.ExecuteNonQueryAsync(cancellationToken);
+                await using var rival = factory.NewDbContext();
+                await rival.EmailLinks.Where(l => l.Id == linkId)
+                    .ExecuteUpdateAsync(set => set.SetProperty(l => l.UsedAt, factory.Time.GetUtcNow()), cancellationToken);
             }
 
             return result;

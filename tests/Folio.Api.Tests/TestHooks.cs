@@ -14,6 +14,13 @@ namespace Folio.Api.Tests;
 /// <summary>Runs a test's code just before the app sends an update or delete to the database, to stage a race.</summary>
 public sealed class CommandHook : DbCommandInterceptor
 {
+    /// <summary>
+    /// Whether the command's SQL contains <paramref name="fragment"/>, whichever database wrote it: PostgreSQL
+    /// leaves plain names bare and lower-cases functions, SQLite quotes every name and upper-cases them.
+    /// </summary>
+    public static bool Runs(DbCommand command, string fragment) =>
+        command.CommandText.Replace("\"", string.Empty, StringComparison.Ordinal).Contains(fragment, StringComparison.OrdinalIgnoreCase);
+
     public Func<DbCommand, Task>? BeforeNonQuery { get; set; }
 
     /// <summary>Runs before a command that reads rows, which is also how inserts are sent.</summary>

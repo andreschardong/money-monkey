@@ -17,8 +17,8 @@ jobs:
       - run: dotnet restore Folio.slnx
       - run: dotnet format Folio.slnx --no-restore --verify-no-changes --severity warn
       - run: dotnet build Folio.slnx --no-restore -c Release
-      # Builds, runs both test suites under dotnet-coverage (the API tests start PostgreSQL in Docker) and fails
-      # below 100 % lines or branches.
+      # Builds, runs the engine tests and the API tests under dotnet-coverage (the API tests twice: on PostgreSQL,
+      # started in Docker, and on SQLite) and fails below 100 % lines or branches.
       - run: pwsh ./coverage.ps1
       - uses: actions/upload-artifact@v7
         if: always()

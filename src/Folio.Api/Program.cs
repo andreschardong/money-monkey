@@ -12,7 +12,6 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Options;
 using Scalar.AspNetCore;
 using Serilog;
@@ -49,12 +48,8 @@ builder.Services.Configure<EmailOptions>(builder.Configuration.GetSection(EmailO
 
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
-builder.Services.AddDbContext<FolioDbContext>((services, options) => options
-    // DATABASE_URL (the form cloud hosts hand out) wins over the appsettings default when both are present.
-    .UseNpgsql(DatabaseUrl.Resolve(services.GetRequiredService<IConfiguration>()))
-    .UseSnakeCaseNamingConvention()
-    // Transactions and suggestions are reached through an already-checked portfolio, so the portfolio filter suffices.
-    .ConfigureWarnings(w => w.Ignore(CoreEventId.PossibleIncorrectRequiredNavigationWithQueryFilterInteractionWarning)));
+// PostgreSQL by default; Database:Provider=Sqlite keeps everything in one file instead (Database:SqliteFile).
+builder.Services.AddFolioDatabase(builder.Configuration);
 
 // Accounts: passkeys and one-time email links, no passwords. Sessions survive restarts because the
 // cookie encryption keys live in the database.

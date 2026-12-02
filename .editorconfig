@@ -83,5 +83,5 @@ csharp_preserve_single_line_statements = false
 csharp_preserve_single_line_blocks = true
 
 # --- Generated code is left alone -----------------------------------------------------------------------------
-[**/Migrations/*.cs]
+[**/Migrations/**.cs]
 generated_code = true

@@ -9,7 +9,9 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -18,12 +20,22 @@ using Testcontainers.PostgreSql;
 
 namespace Folio.Api.Tests;
 
-/// <summary>The real API on a throwaway Postgres, with market data from fakes and the clock fixed on a Friday evening.</summary>
+/// <summary>
+/// The real API on a throwaway database, with market data from fakes and the clock fixed on a Friday evening.
+/// The database is PostgreSQL in Docker unless <c>FOLIO_TEST_DATABASE=sqlite</c>, which runs the same tests on a
+/// SQLite file; <c>coverage.ps1</c> runs the suite once on each.
+/// </summary>
 public class FolioApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     public static readonly DateOnly Today = new(2026, 10, 9);
 
-    private readonly PostgreSqlContainer _database = new PostgreSqlBuilder("postgres:17-alpine").Build();
+    /// <summary>Whether this run of the suite is on SQLite rather than PostgreSQL.</summary>
+    public static bool UsesSqlite { get; } =
+        string.Equals(Environment.GetEnvironmentVariable("FOLIO_TEST_DATABASE"), "sqlite", StringComparison.OrdinalIgnoreCase);
+
+    private readonly PostgreSqlContainer? _database = UsesSqlite ? null : new PostgreSqlBuilder("postgres:17-alpine").Build();
+
+    private readonly string _sqliteFile = Path.Combine(Path.GetTempPath(), "folio-api-tests", $"{Guid.NewGuid():N}.db");
 
     public CountingFakeTimeProvider Time { get; } = new(new DateTimeOffset(2026, 10, 9, 22, 0, 0, TimeSpan.Zero));
 
@@ -49,12 +61,44 @@ public class FolioApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     /// <summary>Settings a test can change while the app runs, such as the allowed email list.</summary>
     public MutableSettings Settings { get; } = new();
 
-    public async ValueTask InitializeAsync() => await _database.StartAsync();
+    public async ValueTask InitializeAsync()
+    {
+        if (_database is not null)
+            await _database.StartAsync();
+    }
 
     public override async ValueTask DisposeAsync()
     {
         await base.DisposeAsync();
-        await _database.DisposeAsync();
+        if (_database is not null)
+        {
+            await _database.DisposeAsync();
+            return;
+        }
+
+        // Pooled connections keep the file open; SQLite also leaves its write-ahead log and index beside it.
+        SqliteConnection.ClearAllPools();
+        foreach (var file in new[] { _sqliteFile, $"{_sqliteFile}-wal", $"{_sqliteFile}-shm" })
+            File.Delete(file);
+    }
+
+    /// <summary>
+    /// A context on this factory's database that is not the app's own: its own connection, the given interceptors,
+    /// and no account filters.
+    /// </summary>
+    public FolioDbContext NewDbContext(params IInterceptor[] interceptors)
+    {
+        var currentUser = NSubstitute.Substitute.For<ICurrentUser>();
+        if (_database is null)
+        {
+            var sqlite = new DbContextOptionsBuilder<SqliteFolioDbContext>()
+                .UseSqlite(DatabaseSetup.SqliteConnectionString(_sqliteFile)).UseSnakeCaseNamingConvention().AddInterceptors(interceptors);
+            return new SqliteFolioDbContext(sqlite.Options, currentUser);
+        }
+
+        var postgres = new DbContextOptionsBuilder<FolioDbContext>()
+            .UseNpgsql(_database.GetConnectionString()).UseSnakeCaseNamingConvention().AddInterceptors(interceptors);
+        return new FolioDbContext(postgres.Options, currentUser);
     }
 
     public CapturingMailer Mailer => Services.GetRequiredService<CapturingMailer>();
@@ -91,11 +135,20 @@ public class FolioApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     /// <summary>Wraps the app's database options so every context also reports its commands to the <see cref="CommandHook"/>.</summary>
     private static void ObserveDatabaseCommands(IServiceCollection services)
     {
-        var original = services.Single(d => d.ServiceType == typeof(DbContextOptions<FolioDbContext>));
+        if (UsesSqlite)
+            ObserveDatabaseCommands<SqliteFolioDbContext>(services);
+        else
+            ObserveDatabaseCommands<FolioDbContext>(services);
+    }
+
+    private static void ObserveDatabaseCommands<TContext>(IServiceCollection services)
+        where TContext : DbContext
+    {
+        var original = services.Single(d => d.ServiceType == typeof(DbContextOptions<TContext>));
         services.Remove(original);
         services.Add(ServiceDescriptor.Describe(
-            typeof(DbContextOptions<FolioDbContext>),
-            sp => new DbContextOptionsBuilder<FolioDbContext>((DbContextOptions<FolioDbContext>)original.ImplementationFactory!(sp))
+            typeof(DbContextOptions<TContext>),
+            sp => new DbContextOptionsBuilder<TContext>((DbContextOptions<TContext>)original.ImplementationFactory!(sp))
                 .AddInterceptors(sp.GetRequiredService<CommandHook>())
                 .Options,
             original.Lifetime));
@@ -104,7 +157,16 @@ public class FolioApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
-        builder.UseSetting("ConnectionStrings:Folio", _database.GetConnectionString());
+        if (_database is null)
+        {
+            builder.UseSetting(DatabaseProviders.Setting, nameof(DatabaseProvider.Sqlite));
+            builder.UseSetting("Database:SqliteFile", _sqliteFile);
+        }
+        else
+        {
+            builder.UseSetting("ConnectionStrings:Folio", _database.GetConnectionString());
+        }
+
         builder.UseSetting("MarketData:EnableScheduler", EnableScheduler ? "true" : "false");
         builder.UseSetting("MarketData:RequestDelayMilliseconds", "0");
         builder.UseSetting("Auth:EmailsPerTenMinutes", "100000");
@@ -182,6 +244,8 @@ public sealed class FakeQuoteProvider : IQuoteProvider
         ["REFRY"] = new("REFRY", "Refresh Test Y", "CAD", "TSX", AssetType.Stock),
         ["EMPTYX"] = new("EMPTYX", "No Bars Inc.", "CAD", "TSX", AssetType.Stock),
         ["NULNAME"] = new("NULNAME", "Bad\0Name", "CAD", "TSX", AssetType.Stock),
+        // Only ever searched for, never resolved: no test stores it, whatever order the tests run in.
+        ["NEVERSTORED"] = new("NEVERSTORED", "Never Stored Inc.", "CAD", "TSX", AssetType.Stock),
     };
 
     /// <summary>Symbols that fail with the given exception, as a provider outage would.</summary>

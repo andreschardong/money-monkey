@@ -229,9 +229,10 @@ public class MarketEndpointTests(FolioApiFactory factory)
         factory.Fx.Failure = new HttpRequestException("down");
         try
         {
-            var rates = await client.GetJsonAsync<FxRatesDto>("/api/fx?date=2024-02-01");
+            // Earlier than any rate a test stores, so whatever ran before, nothing is on file for it.
+            var rates = await client.GetJsonAsync<FxRatesDto>("/api/fx?date=1980-02-01");
 
-            rates.Date.ShouldBe(new DateOnly(2024, 2, 1));
+            rates.Date.ShouldBe(new DateOnly(1980, 2, 1));
             rates.RatesDate.ShouldBeNull();
             rates.Rates.ShouldHaveSingleItem().ShouldBe(new FxRateDto("CAD", "CAD", 1m));
         }
@@ -492,6 +493,7 @@ public class MarketRefreshTests(FolioApiFactory factory)
     [Fact]
     public async Task WhenStoringAnUpdateFailsMidRun_ShouldReleaseTheGateAndLetTheNextRefreshRun()
     {
+        Assert.SkipWhen(FolioApiFactory.UsesSqlite, "SQLite stores the character PostgreSQL refuses, so this failure cannot be provoked there.");
         var (client, _) = await factory.NewAccountAsync();
         var portfolio = await client.CreatePortfolioAsync("Poisoned");
         var security = await factory.SeedSecurityAsync(source: PriceSource.Yahoo, symbol: "NULNAME");

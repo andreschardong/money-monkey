@@ -15,7 +15,8 @@ public sealed record WriteResult(IReadOnlyList<Transaction> Transactions, string
 /// Turns requests into transactions and saves them only when the whole ledger still replays cleanly,
 /// so a back-dated sell or a deleted buy can never leave holdings negative.
 /// </summary>
-public sealed class TransactionWriter(FolioDbContext db, MarketDataService market, PortfolioCalculator calculator, MarketClock clock)
+public sealed class TransactionWriter(
+    FolioDbContext db, IDatabaseDialect dialect, MarketDataService market, PortfolioCalculator calculator, MarketClock clock)
 {
     private static readonly DateOnly EarliestDate = new(1970, 1, 1);
 
@@ -89,17 +90,17 @@ public sealed class TransactionWriter(FolioDbContext db, MarketDataService marke
         }, ct);
 
     /// <summary>
-    /// Runs a write while holding the portfolio's row lock, so two writes to one portfolio (two people on a shared
-    /// portfolio, or two tabs) replay and save one after the other: neither can take the same entry number or sell
-    /// shares the other just sold. A caller's own transaction (adding a property) already spans the write; the lock
-    /// then joins it and is released when the caller commits.
+    /// Runs a write while holding the portfolio's lock (its row on PostgreSQL, the database's write lock on SQLite),
+    /// so two writes to one portfolio (two people on a shared portfolio, or two tabs) replay and save one after the
+    /// other: neither can take the same entry number or sell shares the other just sold. A caller's own transaction
+    /// (adding a property) already spans the write; the lock then joins it and is released when the caller commits.
     /// </summary>
     private async Task<T> LockedAsync<T>(Guid portfolioId, Func<Task<T>> write, CancellationToken ct)
     {
         var own = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(ct) : null;
         await using (own)
         {
-            await db.Database.ExecuteSqlAsync($"SELECT 1 FROM portfolios WHERE id = {portfolioId} FOR UPDATE", ct);
+            await dialect.LockPortfolioAsync(portfolioId, ct);
             var result = await write();
             if (own is not null)
                 await own.CommitAsync(ct);

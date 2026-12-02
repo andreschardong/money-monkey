@@ -1,0 +1,45 @@
+# Money Monkey on SQLite: the app and a local inbox, no database server. Everything is kept in one file,
+# /app/data/folio.db, in the volume below. It is a stack of its own (other name, other ports), so it runs beside
+# the PostgreSQL one in docker-compose.yml without touching its data:
+#
+#   docker compose -f docker-compose.sqlite.yml up -d --build      then open http://localhost:8091
+#
+# The same .env applies (allowed emails, mail server, Alpha Vantage key). FOLIO_SQLITE_PORT moves it off 8091.
+name: folio-sqlite
+
+services:
+  # Catches the activation and sign-in emails on this PC. Inbox: http://localhost:8026
+  mailpit:
+    image: axllent/mailpit:v1.33
+    ports:
+      - "127.0.0.1:8026:8025"
+    restart: unless-stopped
+
+  app:
+    build: .
+    environment:
+      Database__Provider: Sqlite
+      Database__SqliteFile: /app/data/folio.db
+      MarketData__AlphaVantageApiKey: "${ALPHAVANTAGE_API_KEY:-}"
+      Auth__PublicUrl: "http://localhost:${FOLIO_SQLITE_PORT:-8091}"
+      Auth__PasskeyDomain: localhost
+      Auth__InboxUrl: "http://localhost:8026"
+      Auth__AllowedEmails: "${FOLIO_ALLOWED_EMAILS:-}"
+      Email__Host: "${SMTP_HOST:-mailpit}"
+      Email__Port: "${SMTP_PORT:-1025}"
+      Email__Security: "${SMTP_SECURITY:-None}"
+      Email__User: "${SMTP_USER:-}"
+      Email__Password: "${SMTP_PASSWORD:-}"
+      Email__From: "${SMTP_FROM:-Money Monkey <folio@localhost>}"
+      TZ: America/Toronto
+    ports:
+      # Bound to this PC only.
+      - "127.0.0.1:${FOLIO_SQLITE_PORT:-8091}:8080"
+    volumes:
+      - folio-sqlite-data:/app/data
+    depends_on:
+      - mailpit
+    restart: unless-stopped
+
+volumes:
+  folio-sqlite-data:
