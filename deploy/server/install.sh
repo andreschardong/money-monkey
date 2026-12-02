@@ -126,6 +126,8 @@ cat > /usr/local/bin/folio-backup <<BACKUP
 # Copies the database with SQLite's own backup, which is safe while the app is writing. Run as the folio user
 # (runuser -u folio -- folio-backup): as root it would leave files beside the database the app cannot write to.
 set -euo pipefail
+# Started from a folder the folio user cannot enter (root's home), find would fail on its way back to it.
+cd /
 [ -f $DATA/folio.db ] || { echo "no database yet"; exit 0; }
 file=$BACKUPS/folio-\$(date +%Y-%m-%d-%H%M%S).db
 sqlite3 $DATA/folio.db ".timeout 20000" ".backup '\$file'"
