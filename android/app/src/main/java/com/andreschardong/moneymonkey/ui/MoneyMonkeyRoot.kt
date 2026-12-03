@@ -13,6 +13,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -27,7 +29,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -35,21 +41,29 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import com.andreschardong.moneymonkey.AppContainer
+import com.andreschardong.moneymonkey.R
 import com.andreschardong.moneymonkey.auth.Session
 import com.andreschardong.moneymonkey.ui.account.AccountScreen
 import com.andreschardong.moneymonkey.ui.account.AccountViewModel
 import com.andreschardong.moneymonkey.ui.overview.OverviewScreen
 import com.andreschardong.moneymonkey.ui.overview.OverviewViewModel
+import com.andreschardong.moneymonkey.ui.portfolio.PortfolioScreen
+import com.andreschardong.moneymonkey.ui.portfolio.PortfolioViewModel
 import com.andreschardong.moneymonkey.ui.signin.SignInScreen
 import com.andreschardong.moneymonkey.ui.signin.SignInViewModel
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
-// The screens you can navigate to once signed in. Lesson 2 adds one for a single portfolio.
+// The screens you can navigate to once signed in.
 @Serializable
 data object OverviewRoute
+
+/** One portfolio. [name] travels with the id so the title shows before the portfolio has loaded. */
+@Serializable
+data class PortfolioRoute(val id: String, val name: String)
 
 @Serializable
 data object AccountRoute
@@ -122,16 +136,27 @@ private fun SignedInApp(container: AppContainer, session: Session.SignedIn) {
     val navController = rememberNavController()
     val backStack by navController.currentBackStackEntryAsState()
     val onAccount = backStack?.destination?.hasRoute<AccountRoute>() == true
+    val portfolio = backStack?.takeIf { it.destination.hasRoute<PortfolioRoute>() }?.toRoute<PortfolioRoute>()
+    val showGains = !session.hideGains
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Money Monkey") },
+                title = { Text(portfolio?.name ?: "Money Monkey", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                navigationIcon = {
+                    if (portfolio != null) {
+                        IconButton(onClick = { navController.popBackStack() }) {
+                            Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = "Back")
+                        }
+                    }
+                },
                 actions = {
                     if (onAccount) {
                         TextButton(onClick = { navController.popBackStack() }) { Text("Done") }
                     } else {
-                        TextButton(onClick = { navController.navigate(AccountRoute) }) { Text("Account") }
+                        TextButton(onClick = { navController.navigate(AccountRoute) { launchSingleTop = true } }) {
+                            Text("Account")
+                        }
                     }
                 },
             )
@@ -139,9 +164,27 @@ private fun SignedInApp(container: AppContainer, session: Session.SignedIn) {
     ) { padding ->
         NavHost(navController, startDestination = OverviewRoute, modifier = Modifier.padding(padding)) {
             composable<OverviewRoute> {
-                val overview: OverviewViewModel = viewModel { OverviewViewModel(container.portfolios) }
+                val overview: OverviewViewModel =
+                    viewModel { OverviewViewModel(container.portfolios, container.displayCurrency) }
                 val state by overview.state.collectAsStateWithLifecycle()
-                OverviewScreen(state = state, onRetry = { overview.load() })
+                val currency by overview.currency.collectAsStateWithLifecycle()
+                // Back from another app or another screen: numbers a few minutes old are loaded again.
+                LifecycleEventEffect(Lifecycle.Event.ON_START) { overview.refreshIfStale() }
+                OverviewScreen(
+                    state = state,
+                    currency = currency,
+                    showGains = showGains,
+                    onReload = overview::load,
+                    onCurrencyChange = overview::setCurrency,
+                    onOpen = { navController.navigate(PortfolioRoute(it.id, it.name)) { launchSingleTop = true } },
+                )
+            }
+            composable<PortfolioRoute> { entry ->
+                val route = entry.toRoute<PortfolioRoute>()
+                val viewModel: PortfolioViewModel = viewModel { PortfolioViewModel(container.portfolios, route.id) }
+                val state by viewModel.state.collectAsStateWithLifecycle()
+                LifecycleEventEffect(Lifecycle.Event.ON_START) { viewModel.refreshIfStale() }
+                PortfolioScreen(state = state, showGains = showGains, onReload = viewModel::load)
             }
             composable<AccountRoute> {
                 val account: AccountViewModel = viewModel { AccountViewModel(container.auth, container.portfolios) }
