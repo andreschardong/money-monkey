@@ -64,6 +64,10 @@ dependencies {
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.credentials)
     implementation(libs.androidx.credentials.play.services)
+    // The home-screen widget: Glance draws it, WorkManager keeps its numbers fresh.
+    implementation(libs.androidx.glance.appwidget)
+    implementation(libs.androidx.glance.material3)
+    implementation(libs.androidx.work.runtime)
 
     implementation(libs.okhttp)
     implementation(libs.kotlinx.serialization.json)

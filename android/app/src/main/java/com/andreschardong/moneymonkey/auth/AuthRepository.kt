@@ -28,7 +28,8 @@ sealed interface Session {
     /** Not asked the server yet (app start). */
     data object Unknown : Session
     data object SignedOut : Session
-    data class SignedIn(val email: String, val passkeys: Int) : Session
+    /** [hideGains] is the account's "hide gains and losses" preference, set on the website. */
+    data class SignedIn(val email: String, val passkeys: Int, val hideGains: Boolean = false) : Session
 }
 
 /** The result of opening a sign-in link. */
@@ -115,5 +116,5 @@ class AuthRepository(private val api: ApiClient, private val cookies: SessionCoo
     }
 
     private fun Me.toSession(): Session =
-        if (signedIn && email != null) Session.SignedIn(email, passkeys) else Session.SignedOut
+        if (signedIn && email != null) Session.SignedIn(email, passkeys, hideGains) else Session.SignedOut
 }

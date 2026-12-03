@@ -63,6 +63,8 @@ data class OverviewPortfolio(
     val holdingsCount: Int,
     val access: String,
     val ownerEmail: String? = null,
+    val country: String? = null,
+    val kind: String = "Investment",
 )
 
 @Serializable

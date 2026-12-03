@@ -1,8 +1,15 @@
 # Money Monkey for Android
 
 A native Android client for the Money Monkey server, in Kotlin with Jetpack Compose. It signs in the same two ways
-as the website (a one-time email link, or a passkey) and reads the same API. The screens are being written as a
-learning project; see [LEARNING.md](LEARNING.md).
+as the website (a one-time email link, or a passkey) and reads the same API:
+
+- **Overview:** the net worth in CAD, USD or EUR, the day's move, total return and net deposits, then a line per
+  portfolio. Pull down to load again; numbers more than five minutes old reload when you come back to the app.
+- **A portfolio:** its value and returns in its own currency, its holdings largest first, and its cash.
+- **A home-screen widget** with the net worth and the day's move, refreshed every half hour.
+
+The app only reads. Recording transactions, cash and portfolios stays on the website, and so does the "hide gains
+and losses" preference, which the app and the widget follow.
 
 ## Set-up
 
@@ -31,7 +38,7 @@ of the certificate it is signed with. The server builds that file from one setti
 FOLIO_ANDROID_APPS=com.andreschardong.moneymonkey=AA:BB:...:FF
 ```
 
-(`Auth__AndroidApps` in the cloud; several fingerprints comma-separated, for example debug and release.)
+(`Auth__AndroidApps` as the server reads it; several fingerprints comma-separated, for example debug and release.)
 
 1. Find the fingerprint. Debug builds are signed with the debug key Android Studio creates on first build:
 
@@ -40,8 +47,9 @@ FOLIO_ANDROID_APPS=com.andreschardong.moneymonkey=AA:BB:...:FF
    ```
 
    Copy the `SHA256:` line.
-2. Put it in `.env` as `FOLIO_ANDROID_APPS`, then publish the server (`deploy\azure\deploy.ps1`) so
-   `https://<host>/.well-known/assetlinks.json` lists it.
+2. Give it to the server. The local container reads `FOLIO_ANDROID_APPS` from `.env`. A server of your own reads
+   `Auth__AndroidApps` from `/etc/folio/folio.env`, which a deploy never replaces: edit it there, then
+   `sudo systemctl restart folio`. Either way `https://<host>/.well-known/assetlinks.json` should now list it.
 3. On the phone or emulator, have Android check the links again:
 
    ```powershell
@@ -63,8 +71,18 @@ Each computer has its own debug key, so a second development machine adds its fi
 | Email links and passkeys (Credential Manager) | `auth/AuthRepository.kt` |
 | Object wiring | `AppContainer.kt` |
 | Sign-in, Account, navigation | `ui/signin`, `ui/account`, `ui/MoneyMonkeyRoot.kt` |
-| Overview data | `ui/overview/OverviewViewModel.kt` |
-| Your screens | `ui/overview/OverviewScreen.kt` and onwards, per [LEARNING.md](LEARNING.md) |
+| Loading, failing and reloading, shared by the data screens | `ui/LoadingViewModel.kt`, `ui/components/LoadedBox.kt` |
+| Overview and one portfolio | `ui/overview`, `ui/portfolio` |
+| Figures and their formatting | `ui/components/Figures.kt`, `ui/Format.kt` |
+| Home-screen widget (Glance), refreshed in the background (WorkManager) | `widget/` |
+
+Each screen has previews with made-up numbers. Android Studio shows them beside the code, and a debug build can
+open one on a device without signing in:
+
+```powershell
+adb shell am start -n com.andreschardong.moneymonkey/androidx.compose.ui.tooling.PreviewActivity --es composable com.andreschardong.moneymonkey.ui.overview.OverviewScreenKt.OverviewPreview
+```
 
 The build uses AGP 9 with its built-in Kotlin support (no `org.jetbrains.kotlin.android` plugin), Kotlin 2.4,
-Compose with Material 3, and Gradle 9.8 through the wrapper. Versions live in `gradle/libs.versions.toml`.
+Compose with Material 3, Glance for the widget, and Gradle 9.8 through the wrapper. Versions live in
+`gradle/libs.versions.toml`.

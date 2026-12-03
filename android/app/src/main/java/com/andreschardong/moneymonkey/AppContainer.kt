@@ -3,9 +3,12 @@ package com.andreschardong.moneymonkey
 import android.content.Context
 import com.andreschardong.moneymonkey.auth.AuthRepository
 import com.andreschardong.moneymonkey.data.ApiClient
+import com.andreschardong.moneymonkey.data.DisplayCurrency
 import com.andreschardong.moneymonkey.data.PortfolioRepository
 import com.andreschardong.moneymonkey.data.PreferencesCookieStorage
+import com.andreschardong.moneymonkey.data.PreferencesDisplayCurrency
 import com.andreschardong.moneymonkey.data.SessionCookieJar
+import com.andreschardong.moneymonkey.widget.WidgetStore
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
@@ -31,6 +34,8 @@ class AppContainer(context: Context) {
 
     val auth = AuthRepository(api, cookies)
     val portfolios = PortfolioRepository(api)
+    val displayCurrency: DisplayCurrency = PreferencesDisplayCurrency(context)
+    val widget = WidgetStore(context)
 
     init {
         api.onUnauthorized = auth::onUnauthorized
