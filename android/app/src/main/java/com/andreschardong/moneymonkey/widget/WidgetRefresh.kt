@@ -53,7 +53,7 @@ class RefreshWidgetWorker(context: Context, params: WorkerParameters) : Coroutin
 
         val container = (applicationContext as MoneyMonkeyApp).container
         val state = try {
-            loadWidgetState(container.auth, container.portfolios, container.displayCurrency.code, System.currentTimeMillis())
+            loadWidgetState(container.auth, container.api, container.displayCurrency.code, System.currentTimeMillis())
         } catch (e: ApiException) {
             // A session the server no longer accepts is "signed out"; anything else is the server's trouble.
             if (e.status == 401) WidgetState.SignedOut else return retryLater()

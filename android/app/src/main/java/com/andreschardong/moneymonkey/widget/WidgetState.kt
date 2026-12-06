@@ -3,10 +3,10 @@ package com.andreschardong.moneymonkey.widget
 import android.content.Context
 import com.andreschardong.moneymonkey.auth.AuthRepository
 import com.andreschardong.moneymonkey.auth.Session
+import com.andreschardong.moneymonkey.data.ApiClient
 import com.andreschardong.moneymonkey.data.ApiJson
 import com.andreschardong.moneymonkey.data.Decimal
 import com.andreschardong.moneymonkey.data.Overview
-import com.andreschardong.moneymonkey.data.PortfolioRepository
 import com.andreschardong.moneymonkey.ui.dayLabel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -68,12 +68,12 @@ class WidgetStore(context: Context) {
  * Asks the server who is signed in and, when someone is, for their overview in [currency]. Throws what the API
  * client throws when the server can't be reached.
  */
-suspend fun loadWidgetState(auth: AuthRepository, portfolios: PortfolioRepository, currency: String, now: Long): WidgetState {
+suspend fun loadWidgetState(auth: AuthRepository, api: ApiClient, currency: String, now: Long): WidgetState {
     auth.refresh()
     val session = auth.session.value as? Session.SignedIn ?: return WidgetState.SignedOut
-    val overview = portfolios.overview(currency)
+    val overview = api.overview(currency)
     // The date is only for the "Today" label, so the numbers still show when this request fails.
-    val today = runCatching { portfolios.marketStatus().today }.getOrNull()
+    val today = runCatching { api.marketStatus().today }.getOrNull()
     return numbersOf(overview, today, showGains = !session.hideGains, now = now)
 }
 

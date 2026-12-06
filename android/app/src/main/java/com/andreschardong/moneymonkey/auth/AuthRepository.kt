@@ -103,8 +103,29 @@ class AuthRepository(private val api: ApiClient, private val cookies: SessionCoo
         return passkeys
     }
 
+    suspend fun passkeys(): List<Passkey> = api.passkeys()
+
+    /** Removes a passkey from the account; the device that holds it no longer signs in with it. */
+    suspend fun removePasskey(id: String): List<Passkey> {
+        val passkeys = api.removePasskey(id)
+        refresh()
+        return passkeys
+    }
+
+    /** Saves the "hide gains and losses" choice on the account, so every device and the website agree. */
+    suspend fun setHideGains(hide: Boolean) {
+        _session.value = api.setPreferences(hide).toSession()
+    }
+
     suspend fun signOut() {
         runCatching { api.signOut() }
+        cookies.clear()
+        _session.value = Session.SignedOut
+    }
+
+    /** Ends every session of the account, this one included. Throws when the server can't be reached. */
+    suspend fun signOutEverywhere() {
+        api.signOutEverywhere()
         cookies.clear()
         _session.value = Session.SignedOut
     }

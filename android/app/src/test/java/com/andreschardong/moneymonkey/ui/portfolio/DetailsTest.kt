@@ -23,8 +23,12 @@ class DetailsTest {
         assertEquals("CAD · 5 holdings · shared by sam@example.com", portfolioDetails(portfolios.getValue("Family")))
         assertEquals("CAD", summaryDetails(samplePortfolio.summary))
         assertEquals(
-            "CAD · Real estate · shared by someone else",
-            summaryDetails(samplePortfolio.summary.copy(kind = "RealEstate", access = "Viewer")),
+            "CAD · Real estate · Canada · shared by someone else, to view",
+            summaryDetails(samplePortfolio.summary.copy(kind = "RealEstate", country = "CA", access = "View")),
+        )
+        assertEquals(
+            "CAD · shared by sam@example.com, you can record transactions and cash",
+            summaryDetails(samplePortfolio.summary.copy(access = "Edit", ownerEmail = "sam@example.com")),
         )
     }
 

@@ -5,6 +5,7 @@ import java.math.RoundingMode
 import java.text.NumberFormat
 import java.time.Instant
 import java.time.LocalDate
+import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Currency
@@ -15,6 +16,7 @@ import java.util.Locale
 private val locale: Locale = Locale.CANADA
 private val sessionDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE, MMM d", locale)
 private val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("MMM d, yyyy", locale)
+private val shortDate: DateTimeFormatter = DateTimeFormatter.ofPattern("MMM d", locale)
 private val dateAndTime: DateTimeFormatter = DateTimeFormatter.ofPattern("MMM d, h:mm a", locale)
 
 /**
@@ -58,6 +60,52 @@ fun formatDay(date: LocalDate): String = date.format(fullDate)
 /** When numbers were read, in the phone's time zone: "Dec 3, 3:42 p.m.". [millis] counts from 1970. */
 fun formatUpdated(millis: Long, zone: ZoneId = ZoneId.systemDefault()): String =
     Instant.ofEpochMilli(millis).atZone(zone).format(dateAndTime)
+
+/** "Oct 9": a date where the year is clear from what is around it. */
+fun formatShortDay(date: LocalDate): String = date.format(shortDate)
+
+/** A moment the server sends ("2026-12-03T20:42:00+00:00") in the phone's time zone, or a dash. */
+fun formatWhen(timestamp: String?, zone: ZoneId = ZoneId.systemDefault()): String =
+    timestamp?.let { runCatching { OffsetDateTime.parse(it).toInstant().toEpochMilli() }.getOrNull() }
+        ?.let { formatUpdated(it, zone) }
+        ?: "—"
+
+/** An exchange rate: four to six decimals, "1.3958". */
+fun formatRate(rate: BigDecimal): String =
+    NumberFormat.getNumberInstance(locale).apply {
+        minimumFractionDigits = 4
+        maximumFractionDigits = 6
+    }.format(rate)
+
+/** A share of a whole, with no sign: 0.1234 becomes "12.3%". */
+fun formatWeight(ratio: BigDecimal): String =
+    String.format(locale, "%,.1f%%", ratio.movePointRight(2).setScale(1, RoundingMode.HALF_UP))
+
+/** Money for a chart's axis, where room is short: "$1.2M", "$350K", "$950". */
+fun formatCompactMoney(amount: Double, currency: String): String {
+    val magnitude = kotlin.math.abs(amount)
+    val (scaled, unit) = when {
+        magnitude >= 1e9 -> amount / 1e9 to "B"
+        magnitude >= 1e6 -> amount / 1e6 to "M"
+        magnitude >= 1e3 -> amount / 1e3 to "K"
+        else -> amount to ""
+    }
+    val digits = if (unit.isEmpty() || kotlin.math.abs(scaled) >= 100) 0 else 1
+    val number = BigDecimal(scaled).setScale(digits, RoundingMode.HALF_UP)
+    val symbol = currencyFormat(currency, 0).apply { maximumFractionDigits = 0; minimumFractionDigits = 0 }
+        .format(0).replace("0", "")
+    return sign(number, signed = false) + symbol + number.abs().stripTrailingZeros().toPlainString() + unit
+}
+
+/**
+ * What someone typed into an amount field, as a number: spaces and thousands commas are dropped. Null when the
+ * field is empty or is not a number.
+ */
+fun parseDecimal(text: String): BigDecimal? =
+    text.replace(" ", "").replace(",", "").takeIf { it.isNotEmpty() }?.toBigDecimalOrNull()
+
+/** A number for an amount field: plain digits, no trailing zeros ("12.5", not "12.5000" or "1.25E+1"). */
+fun BigDecimal.toFieldText(): String = if (signum() == 0) "0" else stripTrailingZeros().toPlainString()
 
 /** Whether a change reads as a gain, a loss, or nothing worth colouring. */
 enum class Tone { Gain, Loss, Flat }

@@ -23,3 +23,22 @@ class PreferencesDisplayCurrency(context: Context) : DisplayCurrency {
         const val KEY = "currency"
     }
 }
+
+/** Whether the overview and the assets list count real estate; remembered between app starts. */
+interface RealEstateFilter {
+    var include: Boolean
+}
+
+class PreferencesRealEstateFilter(context: Context) : RealEstateFilter {
+    private val prefs = context.getSharedPreferences("display", Context.MODE_PRIVATE)
+
+    override var include: Boolean
+        get() = prefs.getBoolean(KEY, true)
+        set(value) {
+            prefs.edit().putBoolean(KEY, value).apply()
+        }
+
+    private companion object {
+        const val KEY = "includeRealEstate"
+    }
+}
