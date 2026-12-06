@@ -12,9 +12,6 @@ import com.andreschardong.moneymonkey.ui.SECURITY_JSON
 import com.andreschardong.moneymonkey.ui.Sent
 import com.andreschardong.moneymonkey.ui.TRANSACTION_JSON
 import com.andreschardong.moneymonkey.ui.until
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.runTest
@@ -37,7 +34,7 @@ class TransactionFormViewModelTest {
     private val apple = PickedSecurity("s2", "AAPL", "Apple Inc.", "USD", "NASDAQ")
 
     private fun form(preset: TransactionPreset? = null, editing: Transaction? = null) =
-        TransactionFormViewModel(server.api, "p1", "CAD", editing, preset, today)
+        main.track(TransactionFormViewModel(server.api, "p1", "CAD", editing, preset, today))
 
     @Before
     fun start() {
@@ -196,7 +193,7 @@ class SecurityPickerTest {
     val main = MainDispatcherRule()
 
     private val server = FakeServer()
-    private val scope = CoroutineScope(Dispatchers.Main)
+    private val scope = main.scope()
     private val picks = MutableStateFlow<List<PickedSecurity?>>(emptyList())
     private val picked get() = picks.value
     private val held = ApiJson.decodeFromString(PortfolioDetail.serializer(), PORTFOLIO_JSON).holdings
@@ -204,10 +201,7 @@ class SecurityPickerTest {
     private fun picker() = SecurityPicker(server.api, scope, holdings = { held }, onPick = { choice -> picks.update { it + choice } })
 
     @After
-    fun stop() {
-        scope.cancel()
-        server.close()
-    }
+    fun stop() = server.close()
 
     @Test
     fun `what is held is offered first and left out of the search results`() = runTest {

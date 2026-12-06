@@ -1,13 +1,23 @@
 package com.andreschardong.moneymonkey.ui
 
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.andreschardong.moneymonkey.data.FxRate
 import com.andreschardong.moneymonkey.data.FxRates
 import com.andreschardong.moneymonkey.data.Transaction
 import com.andreschardong.moneymonkey.data.TransactionType
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.job
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.rules.TestWatcher
 import org.junit.runner.Description
 import java.math.BigDecimal
@@ -16,13 +26,36 @@ import java.time.LocalDate
 /**
  * View models launch on the main dispatcher; in a test that is one that runs at once and skips delays.
  *
- * It is replaced by the next test rather than taken away after this one: a view model may still be waiting for an
- * answer when its test ends, the server closing then fails that request on a background thread, and the failure
- * has to come back to a main dispatcher that exists, or it is reported against whichever test runs next.
+ * Their work can outlast the test that started it: a load still waiting for its answer, a refresh being followed,
+ * a search waiting for a pause in the typing. Left running, it would carry on during the next tests, on their
+ * clock, and touch the main dispatcher just as one of them puts its own in place, which kotlinx-coroutines-test
+ * reports as "Dispatchers.Main is used concurrently with setting it" against that test. So every view model a test
+ * makes goes through [track], and code that takes a scope gets one from [scope]. When the test ends, after its
+ * server has closed, that work is cancelled and waited for, and only then is the main dispatcher taken away: each
+ * test starts with a dispatcher and a clock of its own.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class MainDispatcherRule : TestWatcher() {
+    private val jobs = mutableListOf<Job>()
+
+    /** Ends [viewModel]'s work with the test; returns it, so the call wraps where the view model is made. */
+    fun <T : ViewModel> track(viewModel: T): T = viewModel.also { jobs += it.viewModelScope.coroutineContext.job }
+
+    /** A scope on the main dispatcher whose work ends with the test. */
+    fun scope(): CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main).also { jobs += it.coroutineContext.job }
+
     override fun starting(description: Description) = Dispatchers.setMain(UnconfinedTestDispatcher())
+
+    override fun finished(description: Description) {
+        jobs.forEach { it.cancel() }
+        // The server is closed by now, so a request still under way fails at once instead of being answered.
+        val ended = runBlocking { withTimeoutOrNull(10_000) { jobs.joinAll() } }
+        jobs.clear()
+        // Work that is still running keeps the main dispatcher it may yet reach for, and this failure is the one
+        // reported rather than a clash with that work over taking the dispatcher away.
+        check(ended != null) { "Work started by ${description.methodName} was still running 10 seconds after it ended." }
+        Dispatchers.resetMain()
+    }
 }
 
 // What the server sends, as it sends it: enums as words, amounts as plain numbers, absent values as null.

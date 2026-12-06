@@ -46,7 +46,7 @@ class FormsTest {
     fun `the cash form starts from the latest balance and lists the earlier ones of its currency`() = runTest {
         server.answer("/api/portfolios/p1", PORTFOLIO_JSON)
         server.answer("/api/portfolios/p1/cash", entries)
-        val viewModel = CashViewModel(server.api, "p1", "CAD", today = today)
+        val viewModel = main.track(CashViewModel(server.api, "p1", "CAD", today = today))
 
         val state = viewModel.state.until { it.entries != null }
 
@@ -67,7 +67,7 @@ class FormsTest {
     fun `a balance typed before the portfolio loads is kept`() = runTest {
         server.answer("/api/portfolios/p1", PORTFOLIO_JSON)
         server.answer("/api/portfolios/p1/cash", entries)
-        val viewModel = CashViewModel(server.api, "p1", "CAD", currency = "USD", today = today)
+        val viewModel = main.track(CashViewModel(server.api, "p1", "CAD", currency = "USD", today = today))
         viewModel.setBalance("90")
 
         assertEquals("90", viewModel.state.until { it.entries != null }.balance)
@@ -76,7 +76,7 @@ class FormsTest {
     @Test
     fun `saving cash sends the balance as of its date`() = runTest {
         server.answer("PUT /api/portfolios/p1/cash", """{"currency":"CAD","date":"2026-12-03","balance":1250.75,"note":"statement"}""")
-        val viewModel = CashViewModel(server.api, "p1", "CAD", today = today)
+        val viewModel = main.track(CashViewModel(server.api, "p1", "CAD", today = today))
 
         viewModel.save()
         assertEquals("Enter the balance.", viewModel.state.value.error)
@@ -97,7 +97,7 @@ class FormsTest {
         server.answer("/api/portfolios/p1", PORTFOLIO_JSON)
         server.answer("/api/portfolios/p1/cash", entries)
         server.answer("DELETE /api/portfolios/p1/cash/CAD/2026-10-01", "")
-        val viewModel = CashViewModel(server.api, "p1", "CAD", today = today)
+        val viewModel = main.track(CashViewModel(server.api, "p1", "CAD", today = today))
         viewModel.state.until { it.entries != null }
 
         server.answer("GET /api/portfolios/p1/cash", """[{"currency":"CAD","date":"2026-12-01","balance":250,"note":null}]""")
@@ -112,7 +112,7 @@ class FormsTest {
     @Test
     fun `a new portfolio needs a name and is created with what was chosen`() = runTest {
         server.answer("POST /api/portfolios", SUMMARY_JSON)
-        val viewModel = PortfolioFormViewModel(server.api)
+        val viewModel = main.track(PortfolioFormViewModel(server.api))
         assertFalse(viewModel.isEditing)
 
         viewModel.save()
@@ -135,7 +135,7 @@ class FormsTest {
     fun `editing loads the portfolio and locks its currency once it has transactions`() = runTest {
         server.answer("/api/portfolios/p1", PORTFOLIO_JSON)
         server.answer("PUT /api/portfolios/p1", SUMMARY_JSON)
-        val viewModel = PortfolioFormViewModel(server.api, "p1")
+        val viewModel = main.track(PortfolioFormViewModel(server.api, "p1"))
 
         val state = viewModel.state.until { !it.loading }
         assertEquals("TFSA", state.name)
@@ -156,7 +156,7 @@ class FormsTest {
     fun `a portfolio that will not load says why`() = runTest {
         server.answer("/api/portfolios/p1", """{"detail":"That portfolio no longer exists."}""", status = 404)
 
-        val state = PortfolioFormViewModel(server.api, "p1").state.until { !it.loading }
+        val state = main.track(PortfolioFormViewModel(server.api, "p1")).state.until { !it.loading }
 
         assertEquals("That portfolio no longer exists.", state.error)
     }
@@ -190,7 +190,7 @@ class FormsTest {
     @Test
     fun `adding a property posts it to the portfolio`() = runTest {
         server.answer("POST /api/portfolios/p1/properties", TRANSACTION_JSON)
-        val viewModel = PropertyViewModel(server.api, "p1", "CAD", today)
+        val viewModel = main.track(PropertyViewModel(server.api, "p1", "CAD", today))
 
         viewModel.save()
         assertTrue(viewModel.state.value.error!!.startsWith("Fill in a short name"))
@@ -212,7 +212,7 @@ class FormsTest {
     fun `sharing adds, changes and removes people, and says when the server refuses`() = runTest {
         val alex = """{"email":"alex@example.com","canEdit":false,"createdAt":"2026-12-03T12:00:00+00:00"}"""
         server.answer("/api/portfolios/p1/shares", "[]")
-        val viewModel = ShareViewModel(server.api, "p1")
+        val viewModel = main.track(ShareViewModel(server.api, "p1"))
         assertEquals(emptyList<Share>(), viewModel.state.until { it.shares != null }.shares)
 
         // Nothing typed: nothing sent.

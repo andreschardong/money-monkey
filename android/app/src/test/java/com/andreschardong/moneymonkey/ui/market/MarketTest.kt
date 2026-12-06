@@ -83,14 +83,14 @@ class MarketTest {
         server.answer("/api/fx", RATES_JSON)
         server.answer("/api/securities", "[$SECURITY_JSON,$MANUAL_SECURITY_JSON]")
 
-        val loaded = (MarketViewModel(server.api).state.settled() as LoadState.Loaded).value
+        val loaded = (main.track(MarketViewModel(server.api)).state.settled() as LoadState.Loaded).value
         assertEquals(LocalDate.of(2026, 12, 2), loaded.status.pricesAsOf)
         assertEquals(3, loaded.fx?.rates?.size)
         assertEquals(listOf("AAPL", "GIC-2027"), loaded.securities.map { it.symbol })
 
         server.answer("/api/fx", "{}", status = 500)
         server.answer("/api/securities", "{}", status = 500)
-        val bare = (MarketViewModel(server.api).state.settled() as LoadState.Loaded).value
+        val bare = (main.track(MarketViewModel(server.api)).state.settled() as LoadState.Loaded).value
         assertNull(bare.fx)
         assertTrue(bare.securities.isEmpty())
     }
@@ -101,7 +101,7 @@ class MarketTest {
         server.answer("/api/fx", RATES_JSON)
         server.answer("/api/securities", "[]")
         server.answer("POST /api/market/refresh", "")
-        val viewModel = MarketViewModel(server.api, pollMs = 5)
+        val viewModel = main.track(MarketViewModel(server.api, pollMs = 5))
         viewModel.state.settled()
 
         // The run ends as soon as it is asked about, and by then there is a security to show.
@@ -118,7 +118,7 @@ class MarketTest {
     fun `a refresh that is refused says why`() = runTest {
         server.answer("/api/market/status", statusJson(running = false))
         server.answer("POST /api/market/refresh", "\"A refresh is already running.\"", status = 409)
-        val viewModel = MarketViewModel(server.api, pollMs = 5)
+        val viewModel = main.track(MarketViewModel(server.api, pollMs = 5))
         viewModel.state.settled()
 
         viewModel.refresh()
@@ -140,7 +140,7 @@ class MarketTest {
     @Test
     fun `a new security needs a code, a name and a price`() = runTest {
         server.answer("POST /api/securities/manual", MANUAL_SECURITY_JSON)
-        val viewModel = PriceFormViewModel(server.api, today = today)
+        val viewModel = main.track(PriceFormViewModel(server.api, today = today))
 
         viewModel.save()
         assertEquals("Fill in the code, name and a price greater than zero.", viewModel.state.value.error)
@@ -160,7 +160,7 @@ class MarketTest {
     fun `a new price starts from the last one and is saved as of its date`() = runTest {
         server.answer("POST /api/securities/s9/prices", "")
         val gic = ApiJson.decodeFromString(Security.serializer(), MANUAL_SECURITY_JSON)
-        val viewModel = PriceFormViewModel(server.api, gic, today)
+        val viewModel = main.track(PriceFormViewModel(server.api, gic, today))
         assertEquals("100", viewModel.state.value.price)
         assertFalse(viewModel.isProperty)
 
@@ -179,7 +179,7 @@ class MarketTest {
     fun `a property has a value rather than a price`() = runTest {
         server.answer("POST /api/securities/s9/prices", "")
         val cottage = ApiJson.decodeFromString(Security.serializer(), MANUAL_SECURITY_JSON).copy(assetType = "RealEstate")
-        val viewModel = PriceFormViewModel(server.api, cottage, today)
+        val viewModel = main.track(PriceFormViewModel(server.api, cottage, today))
         assertTrue(viewModel.isProperty)
 
         viewModel.change { it.copy(price = "") }

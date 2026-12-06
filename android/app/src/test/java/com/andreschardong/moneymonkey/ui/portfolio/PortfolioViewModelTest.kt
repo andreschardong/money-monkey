@@ -36,7 +36,7 @@ class PortfolioViewModelTest {
     private val realized = """{"currency":"CAD","years":[{"year":2026,"proceeds":2140,"costBasis":1805,"gain":335,
         "dividends":61.2,"interest":0,"taxWithheld":0}],"sales":[]}"""
 
-    private fun viewModel() = PortfolioViewModel(server.api, "p1") { time }
+    private fun viewModel() = main.track(PortfolioViewModel(server.api, "p1") { time })
 
     @Before
     fun start() {
@@ -217,7 +217,7 @@ class PortfolioViewModelTest {
         server.answer("/api/portfolios/p1/holdings/s2", holding)
         server.answer("/api/securities/s2/prices?range=1Y", """[{"date":"2026-12-01","close":228},{"date":"2026-12-02","close":230.1}]""")
         server.answer("DELETE /api/portfolios/p1/transactions/t1", "")
-        val viewModel = HoldingViewModel(server.api, "p1", "s2") { time }
+        val viewModel = main.track(HoldingViewModel(server.api, "p1", "s2") { time })
 
         val loaded = viewModel.state.settled() as LoadState.Loaded
         assertEquals("AAPL", loaded.value.detail.security.symbol)

@@ -67,7 +67,7 @@ class ScreensTest {
         server.answer("/api/assets?currency=CAD", assets)
         server.answer("/api/assets?currency=USD", assets.replace(""""currency":"CAD","portfolioCount"""", """"currency":"USD","portfolioCount""""))
         server.answer("/api/assets?currency=USD&excludeRealEstate=true", assets.replace(""""portfolioCount":2""", """"portfolioCount":1"""))
-        val viewModel = AssetsViewModel(server.api, currency, realEstate) { 0L }
+        val viewModel = main.track(AssetsViewModel(server.api, currency, realEstate) { 0L })
 
         val loaded = (viewModel.state.settled() as LoadState.Loaded).value
         assertEquals(BigDecimal("1500"), loaded.assets.totalValue)
@@ -137,7 +137,7 @@ class ScreensTest {
         server.answer("/api/securities/s2/prices?range=1Y", """[{"date":"2026-12-01","close":228},{"date":"2026-12-02","close":230.1}]""")
         server.answer("/api/securities/s2/prices?range=3M", """[{"date":"2026-12-02","close":230.1}]""")
         server.answer("/api/securities/s2/actions", """[{"date":"2026-11-12","kind":"Dividend","numerator":0,"denominator":0,"amount":0.27}]""")
-        val viewModel = QuotesViewModel(server.api, " aapl ")
+        val viewModel = main.track(QuotesViewModel(server.api, " aapl "))
 
         val state = viewModel.state.until { it.security != null && !it.loading }
         assertEquals("AAPL", state.picked?.symbol)
@@ -157,18 +157,18 @@ class ScreensTest {
     @Test
     fun `an unknown symbol and prices that will not load each say so`() = runTest {
         server.answer("POST /api/securities", """{"detail":"No quote was found for NOPE."}""", status = 404)
-        val unknown = QuotesViewModel(server.api, "NOPE")
+        val unknown = main.track(QuotesViewModel(server.api, "NOPE"))
         assertEquals("No quote was found for NOPE.", unknown.state.until { it.error != null }.error)
         assertNull(unknown.state.value.picked)
 
         server.answer("POST /api/securities", SECURITY_JSON)
-        val unloaded = QuotesViewModel(server.api, "AAPL")
+        val unloaded = main.track(QuotesViewModel(server.api, "AAPL"))
         assertEquals(
             "The prices did not load. Check the connection and try again.",
             unloaded.state.until { it.picked != null && !it.loading && it.error != null }.error,
         )
 
-        assertNull(QuotesViewModel(server.api).state.value.picked)
+        assertNull(main.track(QuotesViewModel(server.api)).state.value.picked)
     }
 
     // ---- the account -----------------------------------------------------------------------------------------
@@ -186,7 +186,7 @@ class ScreensTest {
             }
         }
         val auth = AuthRepository(server.api, SessionCookieJar(storage, "https://moneymonkey.example.com/".toHttpUrl()))
-        return AccountViewModel(auth, server.api) to auth
+        return main.track(AccountViewModel(auth, server.api)) to auth
     }
 
     @Test

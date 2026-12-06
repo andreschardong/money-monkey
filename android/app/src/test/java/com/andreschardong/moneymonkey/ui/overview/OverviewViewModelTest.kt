@@ -37,7 +37,7 @@ class OverviewViewModelTest {
 
     private val history = """{"currency":"CAD","range":"1Y","points":[{"date":"2026-12-02","value":1500.25,"netContributions":100}]}"""
 
-    private fun viewModel() = OverviewViewModel(server.api, remembered, realEstate) { time }
+    private fun viewModel() = main.track(OverviewViewModel(server.api, remembered, realEstate) { time })
 
     @Before
     fun start() {
