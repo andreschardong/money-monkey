@@ -12,7 +12,7 @@ import androidx.compose.ui.graphics.Color
 
 // The website's "Ink and loonie" palette (web/src/styles.scss), so the app and the site look like one product.
 
-private val LightColors = lightColorScheme(
+internal val LightColors = lightColorScheme(
     primary = Color(0xFF1B5F9C),
     onPrimary = Color.White,
     primaryContainer = Color(0xFFE5EEF7),
@@ -36,7 +36,7 @@ private val LightColors = lightColorScheme(
     error = Color(0xFFB3261E),
 )
 
-private val DarkColors = darkColorScheme(
+internal val DarkColors = darkColorScheme(
     primary = Color(0xFF6AA8E0),
     onPrimary = Color(0xFF0B1A26),
     primaryContainer = Color(0xFF1A2D3D),
@@ -64,8 +64,8 @@ private val DarkColors = darkColorScheme(
 @Immutable
 data class MoneyColors(val gain: Color, val loss: Color)
 
-private val LightMoney = MoneyColors(gain = Color(0xFF137A4B), loss = Color(0xFFB3261E))
-private val DarkMoney = MoneyColors(gain = Color(0xFF4CC38A), loss = Color(0xFFF28B82))
+internal val LightMoney = MoneyColors(gain = Color(0xFF137A4B), loss = Color(0xFFB3261E))
+internal val DarkMoney = MoneyColors(gain = Color(0xFF4CC38A), loss = Color(0xFFF28B82))
 
 val LocalMoneyColors = staticCompositionLocalOf { LightMoney }
 

@@ -1,65 +1,79 @@
 package com.andreschardong.moneymonkey.ui.overview
 
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
-import com.andreschardong.moneymonkey.data.ApiException
+import com.andreschardong.moneymonkey.data.ApiClient
+import com.andreschardong.moneymonkey.data.DisplayCurrency
+import com.andreschardong.moneymonkey.data.History
 import com.andreschardong.moneymonkey.data.Overview
-import com.andreschardong.moneymonkey.data.PortfolioRepository
+import com.andreschardong.moneymonkey.data.RealEstateFilter
+import com.andreschardong.moneymonkey.ui.LoadingViewModel
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
-import java.io.IOException
 import java.time.LocalDate
 
 /**
- * Loads the overview for the screen. This is the pattern every screen in the app follows; lesson 3 has you
- * write one like it for a single portfolio.
- *
- * - The screen's whole situation is one value, [UiState]. A sealed interface lists every case, so a `when`
- *   over it must handle loading, failure and success; the compiler complains if one is missing.
- * - The state lives in a [MutableStateFlow] that only this class can change; the screen gets the read-only
- *   [StateFlow] and redraws whenever it changes.
- * - Work runs in [viewModelScope], so it stops by itself when the screen goes away for good, and survives
- *   rotating the phone.
+ * [today] is the market's date, to label the day change "Today" or with its date. [history] is the value over
+ * time for the chart; null when that request failed, which leaves the rest of the screen standing.
  */
-class OverviewViewModel(private val repository: PortfolioRepository) : ViewModel() {
+data class OverviewData(val overview: Overview, val today: LocalDate?, val history: History? = null)
 
-    sealed interface UiState {
-        data object Loading : UiState
+/** What the switches at the top of the overview are set to. */
+data class OverviewChoices(val currency: String, val includeRealEstate: Boolean, val range: String = "1Y")
 
-        data class Failed(val message: String) : UiState
+/** Loads everything you hold, in the currency chosen on the screen, with or without real estate. */
+class OverviewViewModel(
+    private val api: ApiClient,
+    private val displayCurrency: DisplayCurrency,
+    private val realEstate: RealEstateFilter,
+    now: () -> Long = System::currentTimeMillis,
+) : LoadingViewModel<OverviewData>(api.writes, now) {
 
-        /** [today] is the market's date, to label the day change "Today" or with its date. */
-        data class Loaded(val overview: Overview, val today: LocalDate?, val refreshing: Boolean = false) : UiState
-    }
+    private val _choices = MutableStateFlow(OverviewChoices(displayCurrency.code, realEstate.include))
 
-    private val _state = MutableStateFlow<UiState>(UiState.Loading)
-    val state: StateFlow<UiState> = _state.asStateFlow()
+    /** What is picked on the switches; the numbers follow once they have loaded. */
+    val choices: StateFlow<OverviewChoices> = _choices.asStateFlow()
 
     init {
         load()
     }
 
-    /** Loads again, keeping the current numbers on screen while it does. */
-    fun load(currency: String = "CAD") {
-        val current = _state.value
-        _state.value = if (current is UiState.Loaded) current.copy(refreshing = true) else UiState.Loading
-        viewModelScope.launch {
-            _state.value = try {
-                // Both requests at once: async starts each, await waits for its answer.
-                coroutineScope {
-                    val overview = async { repository.overview(currency) }
-                    val status = async { runCatching { repository.marketStatus() }.getOrNull() }
-                    UiState.Loaded(overview.await(), status.await()?.today)
-                }
-            } catch (e: ApiException) {
-                UiState.Failed(e.message ?: "The overview did not load.")
-            } catch (e: IOException) {
-                UiState.Failed("Money Monkey can't reach its server. Check the connection and try again.")
-            }
+    fun setCurrency(code: String) {
+        displayCurrency.code = code
+        choose(_choices.value.copy(currency = code))
+    }
+
+    fun setIncludeRealEstate(include: Boolean) {
+        realEstate.include = include
+        choose(_choices.value.copy(includeRealEstate = include))
+    }
+
+    fun setRange(range: String) {
+        choose(_choices.value.copy(range = range))
+    }
+
+    /** The screen is back in view: follow a switch flipped on the assets screen, and bring old numbers up to date. */
+    fun onShown() {
+        if (!choose(_choices.value.copy(currency = displayCurrency.code, includeRealEstate = realEstate.include))) refreshIfStale()
+    }
+
+    private fun choose(choices: OverviewChoices): Boolean {
+        if (choices == _choices.value) return false
+        _choices.value = choices
+        load()
+        return true
+    }
+
+    override suspend fun fetch(): OverviewData {
+        val (currency, includeRealEstate, range) = _choices.value
+        // All three requests at once: async starts each, await waits for its answer. The date is only for a
+        // label and the history only for the chart, so the overview still shows when either fails.
+        return coroutineScope {
+            val overview = async { api.overview(currency, excludeRealEstate = !includeRealEstate) }
+            val status = async { runCatching { api.marketStatus() }.getOrNull() }
+            val history = async { runCatching { api.overviewHistory(currency, range, excludeRealEstate = !includeRealEstate) }.getOrNull() }
+            OverviewData(overview.await(), status.await()?.today, history.await())
         }
     }
 }

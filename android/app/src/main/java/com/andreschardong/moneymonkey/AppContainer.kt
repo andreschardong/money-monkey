@@ -3,9 +3,13 @@ package com.andreschardong.moneymonkey
 import android.content.Context
 import com.andreschardong.moneymonkey.auth.AuthRepository
 import com.andreschardong.moneymonkey.data.ApiClient
-import com.andreschardong.moneymonkey.data.PortfolioRepository
+import com.andreschardong.moneymonkey.data.DisplayCurrency
 import com.andreschardong.moneymonkey.data.PreferencesCookieStorage
+import com.andreschardong.moneymonkey.data.PreferencesDisplayCurrency
+import com.andreschardong.moneymonkey.data.PreferencesRealEstateFilter
+import com.andreschardong.moneymonkey.data.RealEstateFilter
 import com.andreschardong.moneymonkey.data.SessionCookieJar
+import com.andreschardong.moneymonkey.widget.WidgetStore
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
@@ -16,7 +20,7 @@ import java.util.concurrent.TimeUnit
  * injection library such as Hilt does this for bigger apps; for a handful of objects, plain code is clearer.)
  */
 class AppContainer(context: Context) {
-    val serverUrl: HttpUrl = "https://${BuildConfig.SERVER_HOST}/".toHttpUrl()
+    val serverUrl: HttpUrl = BuildConfig.SERVER_URL.toHttpUrl()
 
     private val cookies = SessionCookieJar(PreferencesCookieStorage(context), serverUrl)
 
@@ -27,10 +31,12 @@ class AppContainer(context: Context) {
         .readTimeout(60, TimeUnit.SECONDS)
         .build()
 
-    private val api = ApiClient(http, serverUrl)
+    val api = ApiClient(http, serverUrl)
 
     val auth = AuthRepository(api, cookies)
-    val portfolios = PortfolioRepository(api)
+    val displayCurrency: DisplayCurrency = PreferencesDisplayCurrency(context)
+    val realEstate: RealEstateFilter = PreferencesRealEstateFilter(context)
+    val widget = WidgetStore(context)
 
     init {
         api.onUnauthorized = auth::onUnauthorized

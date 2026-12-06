@@ -88,4 +88,74 @@ class ApiClientTest {
         assertEquals(options, api.passkeyRequestOptions())
         assertEquals("POST", server.takeRequest().method)
     }
+
+    @Test
+    fun `only what changes something is counted as written`() = runTest {
+        server.enqueue(MockResponse.Builder().body("[]").build())
+        server.enqueue(MockResponse.Builder().body("").build())
+        server.enqueue(MockResponse.Builder().code(400).body("""{"detail":"No."}""").build())
+
+        api.portfolios()
+        assertEquals(0, api.writes.value)
+
+        api.deleteTransaction("p1", "t1")
+        assertEquals(1, api.writes.value)
+
+        // A change the server refused changed nothing.
+        try {
+            api.deletePortfolio("p1")
+            fail("expected a refusal")
+        } catch (e: ApiException) {
+            assertEquals("No.", e.message)
+        }
+        assertEquals(1, api.writes.value)
+    }
+
+    @Test
+    fun `a refusal that is a bare sentence is shown as it is`() = runTest {
+        server.enqueue(MockResponse.Builder().code(409).body("\"A refresh is already running.\"").build())
+
+        try {
+            api.refreshMarket()
+            fail("expected a refusal")
+        } catch (e: ApiException) {
+            assertEquals("A refresh is already running.", e.message)
+            assertNull(e.title)
+        }
+    }
+
+    @Test
+    fun `ids, dates and emails go into the address escaped`() = runTest {
+        repeat(3) { server.enqueue(MockResponse.Builder().body("[]").build()) }
+        server.enqueue(MockResponse.Builder().body("""{"currency":"USD","range":"3M","points":[]}""").build())
+        server.enqueue(MockResponse.Builder().body("""{"date":"2026-12-03","rates":[]}""").build())
+
+        api.unshare("p1", "sam+tfsa@example.com")
+        assertEquals("/api/portfolios/p1/shares?email=sam%2Btfsa%40example.com", server.takeRequest().target)
+
+        api.deleteCash("p1", "USD", LocalDate.of(2026, 12, 1))
+        assertEquals("/api/portfolios/p1/cash/USD/2026-12-01", server.takeRequest().target)
+
+        api.searchSecurities("royal bank")
+        assertEquals("/api/securities/search?q=royal%20bank", server.takeRequest().target)
+
+        api.overviewHistory("USD", "3M", excludeRealEstate = true)
+        assertEquals("/api/overview/history?currency=USD&range=3M&excludeRealEstate=true", server.takeRequest().target)
+
+        // No date asks for the latest rates.
+        api.fxRates()
+        assertEquals("/api/fx", server.takeRequest().target)
+    }
+
+    @Test
+    fun `an import sends the file's text untouched`() = runTest {
+        val file = """{"exportedAt":"2026-12-03","portfolios":[{"name":"TFSA","cash":[]}]}"""
+        server.enqueue(MockResponse.Builder().body("""{"portfolios":1,"transactions":0,"cashBalances":0}""").build())
+
+        assertEquals(ImportResult(1, 0, 0), api.import(file))
+
+        val request = server.takeRequest()
+        assertEquals("/api/import", request.target)
+        assertEquals(file, request.body?.utf8())
+    }
 }
