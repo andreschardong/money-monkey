@@ -59,6 +59,10 @@ The screenshots show demo data; `tests/browser/readme-shots.mjs` regenerates the
   imports such a JSON file as new portfolios, which is how you move to another PC or to the cloud.
 - **Gains are optional.** A switch on the Account page hides every gain, loss and change figure, so the pages show
   values and prices only. The choice is saved on the account and follows you to every device.
+- **Monthly performance, with a warning.** What the investments gained or lost each calendar month, as a chart and a
+  table, under advice on why judging them by the month is not a good idea. Dividends count and cash does not (its
+  balance is typed in, not followed day by day). The return is time-weighted, and shares transferred in count from
+  their market value that day, so gains made before they arrived are not credited to the month.
 - **A country per portfolio.** Each portfolio can say where the account is held; the overview then sums your money
   by country, next to the splits by currency and by type.
 - **Real estate on the side.** A portfolio can be marked as real estate: a property you own, valued through a manually

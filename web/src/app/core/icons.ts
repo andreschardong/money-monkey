@@ -55,6 +55,7 @@ import groupIcon from '@material-symbols/svg-400/rounded/group.svg';
 import personAddIcon from '@material-symbols/svg-400/rounded/person_add.svg';
 import uploadFileIcon from '@material-symbols/svg-400/rounded/upload_file.svg';
 import downloadIcon from '@material-symbols/svg-400/rounded/download.svg';
+import calendarMonthIcon from '@material-symbols/svg-400/rounded/calendar_month.svg';
 import addHomeIcon from '@material-symbols/svg-400/rounded/add_home.svg';
 
 // Only the icons listed here are bundled, as inline SVG text.
@@ -114,6 +115,7 @@ const ICONS: Record<string, string> = {
   person_add: personAddIcon,
   upload_file: uploadFileIcon,
   download: downloadIcon,
+  calendar_month: calendarMonthIcon,
 };
 
 export function registerIcons(): void {

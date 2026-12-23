@@ -1,0 +1,76 @@
+:host {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+
+.hero {
+  display: grid;
+  gap: 12px;
+  padding-top: 4px;
+  transition: opacity 120ms ease;
+
+  &.refreshing {
+    opacity: 0.6;
+  }
+}
+
+.title {
+  font-size: 1.75rem;
+}
+
+.lede {
+  color: var(--ink-2);
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+}
+
+.real-estate,
+.small {
+  font-size: 0.8125rem;
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 36px;
+  margin: 0;
+
+  div {
+    display: grid;
+    gap: 2px;
+  }
+
+  dt {
+    color: var(--ink-3);
+    font-size: 0.8125rem;
+  }
+
+  dd {
+    margin: 0;
+    font-size: 0.9375rem;
+  }
+}
+
+.table-panel {
+  --panel-padding: 8px 22px 12px;
+  --panel-padding-s: 4px 8px 8px;
+}
+
+.scroll {
+  overflow-x: auto;
+}
+
+.note {
+  max-width: 80ch;
+  padding: 12px 0 4px;
+}
+
+.empty {
+  padding: 8px 0;
+}

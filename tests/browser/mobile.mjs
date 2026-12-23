@@ -79,6 +79,10 @@ await page.keyboard.press('Escape');
 await page.goto(`${base}/assets`);
 await shot('assets');
 
+await page.goto(`${base}/monthly`);
+await page.locator('app-monthly-chart svg').waitFor({ timeout: 20000 });
+await shot('monthly');
+
 await page.goto(`${base}/quotes?symbol=SHOP.TO`);
 await page.getByRole('heading', { name: 'SHOP.TO' }).waitFor({ timeout: 20000 });
 await shot('quotes');

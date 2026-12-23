@@ -8,6 +8,12 @@
   <mat-icon svgIcon="wallet" />
   <span>All assets</span>
 </a>
+@if (auth.showGains()) {
+  <a class="nav-item" routerLink="/monthly" routerLinkActive="active">
+    <mat-icon svgIcon="calendar_month" />
+    <span>Monthly performance</span>
+  </a>
+}
 <a class="nav-item" routerLink="/quotes" routerLinkActive="active">
   <mat-icon svgIcon="price_change" />
   <span>Quotes</span>
