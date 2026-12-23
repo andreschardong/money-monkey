@@ -25,12 +25,15 @@ public static partial class MarketEndpoints
         FolioDbContext db, RefreshCoordinator coordinator, MarketClock clock, IFallbackQuoteProvider fallback,
         IOptions<MarketDataOptions> options, CancellationToken ct)
     {
+        // Asked before the run is read: a refresh that ended in between would otherwise read as over while its run
+        // still says "Running", and the page would stop polling on that.
+        var running = coordinator.IsRunning;
         var lastRun = await db.RefreshRuns.AsNoTracking().OrderByDescending(r => r.StartedAt).FirstOrDefaultAsync(ct);
         var mine = await MySymbolsAsync(db, ct);
         var tracked = db.Securities.Where(s => s.PriceSource == PriceSource.Yahoo
             && db.Transactions.Any(t => t.SecurityId == s.Id && db.Portfolios.Any(p => p.Id == t.PortfolioId)));
         return new MarketStatusDto(
-            coordinator.IsRunning,
+            running,
             lastRun is null ? null : ToDto(lastRun, mine),
             clock.NextScheduledRun(),
             options.Value.EnableScheduler,

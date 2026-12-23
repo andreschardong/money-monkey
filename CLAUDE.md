@@ -1,6 +1,6 @@
 # Money Monkey, for Claude Code
 
-A personal portfolio tracker: .NET 10 minimal API + EF Core on PostgreSQL, or on SQLite by setting (`src/Folio.Api`), a framework-free
+A personal portfolio tracker: .NET 11 minimal API + EF Core on PostgreSQL, or on SQLite by setting (`src/Folio.Api`), a framework-free
 ledger engine (`src/Folio.Core`), an Angular 22 front end (`web`) served by the API from one container, and
 Playwright browser checks (`tests/browser`). Read the README first; it explains how the numbers work.
 
@@ -12,7 +12,7 @@ Project skills with the conventions to follow: `.claude/skills/angular-practices
 | Task | Command |
 | --- | --- |
 | Build everything | `dotnet build Folio.slnx` and `cd web; npx ng build --configuration development` |
-| Engine and API tests | `tests\Folio.Core.Tests\bin\Debug\net10.0\Folio.Core.Tests.exe` and `tests\Folio.Api.Tests\bin\Debug\net10.0\Folio.Api.Tests.exe` (`-class Folio.Api.Tests.X` to filter; API tests start PostgreSQL in Docker, or run on SQLite with `$env:FOLIO_TEST_DATABASE='sqlite'`). `dotnet test` on the solution has reported "zero tests ran" with this SDK; the executables are reliable. |
+| Engine and API tests | `tests\Folio.Core.Tests\bin\Debug\net11.0\Folio.Core.Tests.exe` and `tests\Folio.Api.Tests\bin\Debug\net11.0\Folio.Api.Tests.exe` (`-class Folio.Api.Tests.X` to filter; API tests start PostgreSQL in Docker, or run on SQLite with `$env:FOLIO_TEST_DATABASE='sqlite'`). `dotnet test` on the solution has reported "zero tests ran" with this SDK; the executables are reliable. |
 | API coverage gate | `.\coverage.ps1` runs the engine suite, then the API suite on PostgreSQL and again on SQLite, under `dotnet-coverage` and fails below 100 % lines or branches (report in `coverage\Index.html`). Docker must be running. |
 | Web unit tests | `cd web; npx ng test --watch=false` (`npx vitest run` alone does not work) |
 | Web coverage gate | `cd web; npm run coverage` fails below 100 % statements, branches, functions and lines (report in `web\coverage\`). |
