@@ -76,7 +76,7 @@ describe('MonthlyPage', () => {
     const el = await create();
     expect(facts(el)).toEqual([
       'Oct 2026 so far+$100.00+1.00%',
-      'Since Aug 2026+5.00%',
+      'Since Aug 10, 2026+5.00%',
       'Best month, Aug 2026+5.00%',
       'Worst month, Sep 2026−2.00%',
     ]);
@@ -91,7 +91,7 @@ describe('MonthlyPage', () => {
 
   it('lists the newest month first and sorts by any column', async () => {
     const el = await create();
-    expect(monthsShown(el)).toEqual(['Oct 2026 so far', 'Sep 2026', 'Aug 2026']);
+    expect(monthsShown(el)).toEqual(['Oct 2026 so far', 'Sep 2026', 'Aug 2026 from Aug 10']);
 
     const headers = Array.from(el.querySelectorAll<HTMLElement>('th'));
     const first = async (label: string) => {
@@ -99,13 +99,13 @@ describe('MonthlyPage', () => {
       await settle();
       return monthsShown(el)[0];
     };
-    expect(await first('Month')).toBe('Aug 2026');
+    expect(await first('Month')).toBe('Aug 2026 from Aug 10');
     expect(await first('Start value')).toBe('Oct 2026 so far');
-    expect(await first('Net bought')).toBe('Aug 2026');
-    expect(await first('Dividends')).toBe('Aug 2026');
+    expect(await first('Money added')).toBe('Aug 2026 from Aug 10');
+    expect(await first('Income')).toBe('Aug 2026 from Aug 10');
     expect(await first('End value')).toBe('Oct 2026 so far');
-    expect(await first('Gain')).toBe('Aug 2026');
-    expect(await first('Return')).toBe('Aug 2026');
+    expect(await first('Gain')).toBe('Aug 2026 from Aug 10');
+    expect(await first('Return')).toBe('Aug 2026 from Aug 10');
   });
 
   it('shows a dash for the return of a month in which nothing was held', async () => {

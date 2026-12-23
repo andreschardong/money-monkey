@@ -69,6 +69,8 @@ import com.andreschardong.moneymonkey.ui.market.MarketViewModel
 import com.andreschardong.moneymonkey.ui.market.PriceFormScreen
 import com.andreschardong.moneymonkey.ui.market.PriceFormViewModel
 import com.andreschardong.moneymonkey.ui.market.priceFormTitle
+import com.andreschardong.moneymonkey.ui.monthly.MonthlyScreen
+import com.andreschardong.moneymonkey.ui.monthly.MonthlyViewModel
 import com.andreschardong.moneymonkey.ui.overview.OverviewScreen
 import com.andreschardong.moneymonkey.ui.overview.OverviewViewModel
 import com.andreschardong.moneymonkey.ui.portfolio.CashScreen
@@ -113,6 +115,10 @@ data object MarketRoute
 
 @Serializable
 data object AccountRoute
+
+/** What the investments did in each month, opened from the overview. */
+@Serializable
+data object MonthlyRoute
 
 /** One portfolio. [name] travels with the id so the title shows before the portfolio has loaded. */
 @Serializable
@@ -169,6 +175,7 @@ private fun titleOf(entry: NavBackStackEntry?): String {
         destination.hasRoute<QuotesRoute>() -> "Quotes"
         destination.hasRoute<MarketRoute>() -> "Prices and rates"
         destination.hasRoute<AccountRoute>() -> "Account"
+        destination.hasRoute<MonthlyRoute>() -> "Monthly performance"
         destination.hasRoute<PortfolioRoute>() -> entry.toRoute<PortfolioRoute>().name
         destination.hasRoute<HoldingRoute>() -> entry.toRoute<HoldingRoute>().symbol
         destination.hasRoute<TransactionFormRoute>() ->
@@ -335,6 +342,22 @@ private fun SignedInApp(container: AppContainer, session: Session.SignedIn) {
                     onRangeChange = overview::setRange,
                     onOpen = { open(PortfolioRoute(it.id, it.name)) },
                     onCreatePortfolio = { open(PortfolioFormRoute()) },
+                    onOpenMonthly = { open(MonthlyRoute) },
+                )
+            }
+
+            composable<MonthlyRoute> {
+                val monthly: MonthlyViewModel = viewModel { MonthlyViewModel(api, container.displayCurrency, container.realEstate) }
+                val state by monthly.state.collectAsStateWithLifecycle()
+                val choices by monthly.choices.collectAsStateWithLifecycle()
+                LifecycleEventEffect(Lifecycle.Event.ON_START) { monthly.refreshIfStale() }
+                MonthlyScreen(
+                    state = state,
+                    choices = choices,
+                    showGains = showGains,
+                    onReload = monthly::load,
+                    onCurrencyChange = monthly::setCurrency,
+                    onIncludeRealEstateChange = monthly::setIncludeRealEstate,
                 )
             }
 

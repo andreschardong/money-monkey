@@ -17,6 +17,7 @@ private val locale: Locale = Locale.CANADA
 private val sessionDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE, MMM d", locale)
 private val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("MMM d, yyyy", locale)
 private val shortDate: DateTimeFormatter = DateTimeFormatter.ofPattern("MMM d", locale)
+private val monthOnly: DateTimeFormatter = DateTimeFormatter.ofPattern("MMM yyyy", locale)
 private val dateAndTime: DateTimeFormatter = DateTimeFormatter.ofPattern("MMM d, h:mm a", locale)
 
 /**
@@ -57,6 +58,9 @@ fun formatWeekday(date: LocalDate?): String = date?.format(sessionDate) ?: "—"
 /** "Oct 9, 2026". */
 fun formatDay(date: LocalDate): String = date.format(fullDate)
 
+/** "Oct 2026". */
+fun formatMonth(date: LocalDate): String = date.format(monthOnly)
+
 /** When numbers were read, in the phone's time zone: "Dec 3, 3:42 p.m.". [millis] counts from 1970. */
 fun formatUpdated(millis: Long, zone: ZoneId = ZoneId.systemDefault()): String =
     Instant.ofEpochMilli(millis).atZone(zone).format(dateAndTime)
@@ -80,6 +84,13 @@ fun formatRate(rate: BigDecimal): String =
 /** A share of a whole, with no sign: 0.1234 becomes "12.3%". */
 fun formatWeight(ratio: BigDecimal): String =
     String.format(locale, "%,.1f%%", ratio.movePointRight(2).setScale(1, RoundingMode.HALF_UP))
+
+/** A ratio on a chart's axis among its [steps]: "4%", or "0.5%" when the steps are finer than whole percents. */
+fun formatAxisPercent(ratio: Double, steps: List<Double>): String {
+    val whole = steps.all { kotlin.math.abs(it * 100 - Math.round(it * 100)) < 1e-6 }
+    val percent = BigDecimal(ratio * 100).setScale(if (whole) 0 else 1, RoundingMode.HALF_UP)
+    return sign(percent, signed = false) + percent.abs().toPlainString() + "%"
+}
 
 /** Money for a chart's axis, where room is short: "$1.2M", "$350K", "$950". */
 fun formatCompactMoney(amount: Double, currency: String): String {

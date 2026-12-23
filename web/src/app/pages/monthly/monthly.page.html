@@ -20,7 +20,7 @@
         <span class="muted"> without real estate</span>
       }
     </h1>
-    <p class="lede">What your investments gained or lost each month, dividends included and cash left out.</p>
+    <p class="lede">What your investments and cash gained or lost each month, dividends included.</p>
     <div class="controls">
       <app-currency-switch [value]="display.value()" (valueChange)="display.set($event)" />
       <mat-slide-toggle class="real-estate" [checked]="realEstate.include()" (change)="realEstate.set($event.checked)">
@@ -38,7 +38,7 @@
         <dd><app-change [amount]="now.gain" [percent]="now.gainPercent" [currency]="p.currency" /></dd>
       </div>
       <div>
-        <dt>Since {{ p.months[0].month | day: 'month' }}</dt>
+        <dt>Since {{ p.months[0].from | day }}</dt>
         <dd><app-change [percent]="p.totalPercent" /></dd>
       </div>
       @if (extremes(); as e) {
@@ -64,8 +64,8 @@
             <tr>
               <th appSort="month" [sort]="sort" defaultDirection="desc">Month</th>
               <th class="right hide-m" appSort="startValue" [sort]="sort" defaultDirection="desc">Start value</th>
-              <th class="right hide-m" appSort="netInvested" [sort]="sort" defaultDirection="desc">Net bought</th>
-              <th class="right hide-m" appSort="income" [sort]="sort" defaultDirection="desc">Dividends</th>
+              <th class="right hide-m" appSort="netInvested" [sort]="sort" defaultDirection="desc">Money added</th>
+              <th class="right hide-m" appSort="income" [sort]="sort" defaultDirection="desc">Income</th>
               <th class="right hide-s" appSort="endValue" [sort]="sort" defaultDirection="desc">End value</th>
               <th class="right" appSort="gain" [sort]="sort" defaultDirection="desc">Gain</th>
               <th class="right" appSort="gainPercent" [sort]="sort" defaultDirection="desc">Return</th>
@@ -78,6 +78,9 @@
                   {{ m.month | day: 'month' }}
                   @if (m === now) {
                     <span class="muted small">so far</span>
+                  }
+                  @if (m.from !== m.month) {
+                    <span class="muted small">from {{ m.from | day: 'short' }}</span>
                   }
                 </td>
                 <td class="right num hide-m">{{ m.startValue | money: p.currency }}</td>
@@ -98,14 +101,18 @@
         </table>
       </div>
       <p class="muted small note">
-        Net bought is purchases and transfers in, less sales. The return is time-weighted: it follows how the
-        investments did whatever the amount held, so it can differ in direction from the gain in a month with a large
-        purchase or sale.
+        Money added is what you put in, less what you took out. You enter cash balances yourself, so a change in one
+        counts as money added or taken out, never as a gain; only a move in its exchange rate does. Income is the
+        dividends and interest you recorded, less fees. The return is time-weighted: it follows how your money did
+        whatever the amount held, so it can differ in direction from the gain in a month when a lot was added or taken
+        out.
       </p>
     </section>
   } @else {
     <section appPanel>
-      <p class="muted empty">Nothing to measure yet. The months start with the first buy or transfer in.</p>
+      <p class="muted empty">
+        Nothing to measure yet. The months start with your first purchase, transfer in or cash balance.
+      </p>
     </section>
   }
 } @else {

@@ -124,9 +124,14 @@ public sealed record HistoryPointDto(DateOnly Date, decimal Value, decimal NetCo
 
 public sealed record HistoryDto(string Currency, string Range, IReadOnlyList<HistoryPointDto> Points);
 
-/// <summary>What the investments did in one month. <c>AsOf</c> is the last day counted, which is today in the running month.</summary>
+/// <summary>
+/// What investments and cash did in one month. <c>From</c> and <c>AsOf</c> are the first and last days counted: the
+/// records may start partway through the first month, and the running one ends today. <c>NetInvested</c> is money put
+/// in less money taken out.
+/// </summary>
 public sealed record MonthPerformanceDto(
     DateOnly Month,
+    DateOnly From,
     DateOnly AsOf,
     decimal StartValue,
     decimal NetInvested,
@@ -135,7 +140,7 @@ public sealed record MonthPerformanceDto(
     decimal Gain,
     decimal? GainPercent);
 
-/// <summary>Months from the first purchase to today, oldest first, and the return over all of them compounded.</summary>
+/// <summary>Months from the first purchase or cash balance to today, oldest first, and the return over all of them compounded.</summary>
 public sealed record MonthlyPerformanceDto(string Currency, decimal? TotalPercent, IReadOnlyList<MonthPerformanceDto> Months);
 
 public sealed record RealizedGainDto(

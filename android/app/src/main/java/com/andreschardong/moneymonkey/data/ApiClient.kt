@@ -84,6 +84,9 @@ class ApiClient(private val http: OkHttpClient, private val baseUrl: HttpUrl) {
     suspend fun overviewHistory(currency: String, range: String, excludeRealEstate: Boolean = false): History =
         get("api/overview/history", "currency" to currency, "range" to range, realEstate(excludeRealEstate))
 
+    suspend fun monthlyPerformance(currency: String, excludeRealEstate: Boolean = false): MonthlyPerformance =
+        get("api/overview/monthly", "currency" to currency, realEstate(excludeRealEstate))
+
     suspend fun assets(currency: String, excludeRealEstate: Boolean = false): Assets =
         get("api/assets", "currency" to currency, realEstate(excludeRealEstate))
 

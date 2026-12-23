@@ -92,6 +92,15 @@ class FormatTest {
     }
 
     @Test
+    fun `months and the percentages on a chart's axis`() {
+        assertEquals("Dec 2026", formatMonth(LocalDate.of(2026, 12, 1)))
+        assertEquals("4%", formatAxisPercent(0.04, listOf(-0.02, 0.0, 0.02, 0.04)))
+        assertEquals("−2%", formatAxisPercent(-0.02, listOf(-0.02, 0.0, 0.02, 0.04)))
+        assertEquals("0%", formatAxisPercent(0.0, listOf(-0.02, 0.0)))
+        assertEquals("0.5%", formatAxisPercent(0.005, listOf(0.0, 0.005)))
+    }
+
+    @Test
     fun `what is typed into an amount field becomes a number, and back`() {
         assertEquals(BigDecimal("1250.75"), parseDecimal(" 1,250.75 "))
         assertEquals(BigDecimal("-5"), parseDecimal("-5"))
