@@ -1,6 +1,6 @@
 ---
 name: dotnet-practices
-description: Conventions for Money Monkey's .NET 10 API and ledger engine (src/): minimal APIs with TypedResults, EF Core tenancy through query filters and PortfolioAccess, the Core engine's invariants, auth and rate-limit rules, market-data providers, Serilog, and how to test with the xunit v3 executables and Testcontainers. Use before adding or changing anything under src/ or tests/.
+description: Conventions for Money Monkey's .NET 11 API and ledger engine (src/): minimal APIs with TypedResults, EF Core tenancy through query filters and PortfolioAccess, the Core engine's invariants, auth and rate-limit rules, market-data providers, Serilog, and how to test with the xunit v3 executables and Testcontainers. Use before adding or changing anything under src/ or tests/.
 ---
 
 # .NET practices for this app
@@ -19,7 +19,7 @@ description: Conventions for Money Monkey's .NET 10 API and ledger engine (src/)
 
 ## Data and tenancy
 
-- EF Core 10 on PostgreSQL with snake_case names. Tenancy lives in global query filters on `FolioDbContext`:
+- EF Core 11 on PostgreSQL with snake_case names. Tenancy lives in global query filters on `FolioDbContext`:
   portfolios are mine or shared with me; securities are public, mine, or held in a portfolio shared with me.
   User-facing reads never bypass them (`IgnoreQueryFilters` is for migrations and admin-only code).
 - Authorization beyond visibility goes through `PortfolioAccess` (`IsOwner`, `CanEditAsync`): owners rename,
@@ -78,7 +78,7 @@ description: Conventions for Money Monkey's .NET 10 API and ledger engine (src/)
 ## Tests
 
 - xunit v3 on Microsoft.Testing.Platform. Run the executables:
-  `tests\Folio.Api.Tests\bin\Debug\net10.0\Folio.Api.Tests.exe -class Folio.Api.Tests.SharingApiTests` (or
+  `tests\Folio.Api.Tests\bin\Debug\net11.0\Folio.Api.Tests.exe -class Folio.Api.Tests.SharingApiTests` (or
   `dotnet run --project tests/Folio.Api.Tests`); `dotnet test` has reported zero tests with this SDK.
 - The API suite runs on both engines: PostgreSQL by default, SQLite with `$env:FOLIO_TEST_DATABASE='sqlite'`
   (a throwaway file, no Docker needed); `coverage.ps1` does both and gates on the merged report. A test that only

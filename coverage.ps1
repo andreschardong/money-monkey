@@ -41,7 +41,7 @@ $previousDatabase = $env:FOLIO_TEST_DATABASE
 try {
     foreach ($run in $runs) {
         # The test projects are Microsoft.Testing.Platform executables; running the dll through `dotnet` works on every OS.
-        $dll = Join-Path $PSScriptRoot 'tests' $run.Suite 'bin' 'Debug' 'net10.0' "$($run.Suite).dll"
+        $dll = Join-Path $PSScriptRoot 'tests' $run.Suite 'bin' 'Debug' 'net11.0' "$($run.Suite).dll"
         $report = Join-Path 'coverage' "$($run.Name).cobertura.xml"
         $env:FOLIO_TEST_DATABASE = $run.Database
         dotnet dotnet-coverage collect --settings coverage.settings.xml -f cobertura -o $report dotnet $dll

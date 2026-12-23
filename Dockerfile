@@ -9,7 +9,7 @@ RUN npm ci --no-audit --no-fund
 COPY web/ ./
 RUN npx ng build --configuration production
 
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS api
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS api
 WORKDIR /src
 COPY global.json Directory.Build.props ./
 COPY src/Folio.Core/Folio.Core.csproj src/Folio.Core/
@@ -20,7 +20,7 @@ COPY src/ src/
 ARG GIT_SHA=
 RUN dotnet publish src/Folio.Api/Folio.Api.csproj -c Release -o /app --no-restore -p:SourceRevisionId=$GIT_SHA
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
+FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS final
 # The PostgreSQL driver probes for Kerberos at start-up; without this library it logs a harmless error.
 RUN apt-get update && apt-get install -y --no-install-recommends libgssapi-krb5-2 && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
