@@ -168,6 +168,49 @@ public class MarketEndpointTests(FolioApiFactory factory)
     }
 
     [Fact]
+    public async Task WhenARefreshEndsWhileItsStatusIsBeingRead_ShouldStillReportItRunning()
+    {
+        var (client, _) = await factory.NewAccountAsync();
+        var entered = new TaskCompletionSource();
+        var release = new TaskCompletionSource();
+        factory.Fx.BeforeRates = async () =>
+        {
+            entered.TrySetResult();
+            await release.Task.WaitAsync(TimeSpan.FromSeconds(60));
+        };
+        try
+        {
+            (await client.PostJsonAsync("/api/market/refresh")).StatusCode.ShouldBe(HttpStatusCode.Accepted);
+            await entered.Task.WaitAsync(TimeSpan.FromSeconds(60), Ct);
+
+            // The refresh ends right after the status request has read the run, which still says "Running" there.
+            var runWasRead = false;
+            factory.Commands.BeforeReader = async command =>
+            {
+                if (!runWasRead)
+                {
+                    runWasRead = CommandHook.Runs(command, "FROM refresh_runs");
+                    return;
+                }
+
+                factory.Commands.BeforeReader = null;
+                release.TrySetResult();
+                await Eventually.WaitAsync(() => !Coordinator.IsRunning);
+            };
+            var status = await client.GetJsonAsync<MarketStatusDto>("/api/market/status");
+
+            Coordinator.IsRunning.ShouldBeFalse();
+            status.Running.ShouldBeTrue();
+        }
+        finally
+        {
+            factory.Commands.BeforeReader = null;
+            release.TrySetResult();
+            factory.Fx.BeforeRates = null;
+        }
+    }
+
+    [Fact]
     public async Task WhenRatesAreAskedForToday_ShouldListCadFirstThenEachCurrencyInUse()
     {
         var (client, _) = await factory.NewAccountAsync();
