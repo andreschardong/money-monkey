@@ -30,6 +30,11 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/assets/assets.page').then((m) => m.AssetsPage),
       },
       {
+        path: 'monthly',
+        title: 'Monthly performance | Money Monkey',
+        loadComponent: () => import('./pages/monthly/monthly.page').then((m) => m.MonthlyPage),
+      },
+      {
         path: 'quotes',
         title: 'Quotes | Money Monkey',
         loadComponent: () => import('./pages/quotes/quotes.page').then((m) => m.QuotesPage),

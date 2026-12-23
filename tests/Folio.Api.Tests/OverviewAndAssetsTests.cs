@@ -17,6 +17,7 @@ public class OverviewAndAssetsTests(FolioApiFactory factory)
     [Theory]
     [InlineData("/api/overview?currency=GBP")]
     [InlineData("/api/overview/history?currency=GBP")]
+    [InlineData("/api/overview/monthly?currency=GBP")]
     [InlineData("/api/assets?currency=GBP")]
     public async Task WhenTheDisplayCurrencyIsNotOneOfTheThree_ShouldRefuseIt(string url)
     {
@@ -301,5 +302,42 @@ public class OverviewAndAssetsTests(FolioApiFactory factory)
         inCad.Currency.ShouldBe("CAD");
         inCad.Points.First().NetContributions.ShouldBe(130m);
         inEur.Points.First().NetContributions.ShouldBe(86.6667m);
+    }
+
+    [Fact]
+    public async Task WhenInvestmentsAreHeld_ShouldReportEachMonthUpToToday()
+    {
+        var (client, _) = await factory.NewAccountAsync();
+        var investing = await client.CreatePortfolioAsync("Investing");
+        var security = await factory.SeedSecurityAsync();
+        await factory.SeedPricesAsync(security.Id,
+            (new DateOnly(2026, 8, 3), 100m), (new DateOnly(2026, 8, 31), 110m), (new DateOnly(2026, 9, 30), 99m), (Today, 108.9m));
+        await HoldAsync(client, investing, security, 10, 100m, "2026-08-03");
+        await client.DepositAsync(investing, 5_000m, "2026-09-01");
+
+        var monthly = await client.GetJsonAsync<MonthlyPerformanceDto>("/api/overview/monthly");
+
+        monthly.Currency.ShouldBe("CAD");
+        monthly.TotalPercent.ShouldBe(0.089m);
+        monthly.Months.ShouldBe(
+        [
+            new MonthPerformanceDto(new DateOnly(2026, 8, 1), new DateOnly(2026, 8, 31), 0m, 1_000m, 0m, 1_100m, 100m, 0.1m),
+            new MonthPerformanceDto(new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 30), 1_100m, 0m, 0m, 990m, -110m, -0.1m),
+            new MonthPerformanceDto(new DateOnly(2026, 10, 1), Today, 990m, 0m, 0m, 1_089m, 99m, 0.1m),
+        ]);
+    }
+
+    [Fact]
+    public async Task WhenRealEstateIsExcluded_ShouldLeaveItOutOfTheMonths()
+    {
+        var (client, _) = await factory.NewAccountAsync();
+        var homes = await client.CreatePortfolioAsync("Homes", kind: PortfolioKind.RealEstate);
+        await HoldAsync(client, homes, await factory.SeedSecurityAsync(assetType: AssetType.RealEstate), 1, 500_000m);
+
+        var all = await client.GetJsonAsync<MonthlyPerformanceDto>("/api/overview/monthly");
+        var liquid = await client.GetJsonAsync<MonthlyPerformanceDto>("/api/overview/monthly?excludeRealEstate=true");
+
+        all.Months[^1].EndValue.ShouldBe(500_000m);
+        (liquid.TotalPercent, liquid.Months.Count).ShouldBe((null, 0));
     }
 }

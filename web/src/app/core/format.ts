@@ -141,6 +141,7 @@ const dateFormat = new Intl.DateTimeFormat(LOCALE, {
   timeZone: 'UTC',
 });
 const shortDateFormat = new Intl.DateTimeFormat(LOCALE, { month: 'short', day: 'numeric', timeZone: 'UTC' });
+const monthFormat = new Intl.DateTimeFormat(LOCALE, { year: 'numeric', month: 'short', timeZone: 'UTC' });
 const weekdayFormat = new Intl.DateTimeFormat(LOCALE, {
   weekday: 'short',
   month: 'short',
@@ -154,13 +155,22 @@ const dateTimeFormat = new Intl.DateTimeFormat(LOCALE, {
   minute: '2-digit',
 });
 
+export type DateStyle = 'long' | 'short' | 'weekday' | 'month';
+
+const DATE_FORMATS: Record<DateStyle, Intl.DateTimeFormat> = {
+  long: dateFormat,
+  short: shortDateFormat,
+  weekday: weekdayFormat,
+  month: monthFormat,
+};
+
 /** Dates from the API are calendar days; they are formatted in UTC so no time zone shifts them. */
-export function formatDate(iso: IsoDate | null | undefined, style: 'long' | 'short' | 'weekday' = 'long'): string {
+export function formatDate(iso: IsoDate | null | undefined, style: DateStyle = 'long'): string {
   if (!iso) {
     return '—';
   }
   const date = new Date(`${iso}T00:00:00Z`);
-  return (style === 'short' ? shortDateFormat : style === 'weekday' ? weekdayFormat : dateFormat).format(date);
+  return DATE_FORMATS[style].format(date);
 }
 
 /** "Today" when a day change is from today's session, otherwise that session's date, such as "Fri, Oct 9". */
@@ -238,7 +248,7 @@ export class QuantityPipe implements PipeTransform {
 
 @Pipe({ name: 'day' })
 export class DayPipe implements PipeTransform {
-  transform(value: IsoDate | null | undefined, style: 'long' | 'short' | 'weekday' = 'long'): string {
+  transform(value: IsoDate | null | undefined, style: DateStyle = 'long'): string {
     return formatDate(value, style);
   }
 }

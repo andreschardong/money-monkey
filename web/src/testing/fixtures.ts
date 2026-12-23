@@ -8,6 +8,8 @@ import {
   HistoryPoint,
   MarketStatus,
   Me,
+  MonthPerformance,
+  MonthlyPerformance,
   Mover,
   Overview,
   OverviewPortfolio,
@@ -219,6 +221,51 @@ export function history(overrides: Partial<History> = {}): History {
     currency: 'CAD',
     range: '1M',
     points: [historyPoint(), historyPoint({ date: '2026-10-02', value: 10_100 })],
+    ...overrides,
+  };
+}
+
+export function monthPerformance(overrides: Partial<MonthPerformance> = {}): MonthPerformance {
+  return {
+    month: '2026-10-01',
+    asOf: '2026-10-30',
+    startValue: 10_000,
+    netInvested: 0,
+    income: 0,
+    endValue: 10_100,
+    gain: 100,
+    gainPercent: 0.01,
+    ...overrides,
+  };
+}
+
+/** Two finished months, one up and one down, and the running one. */
+export function monthlyPerformance(overrides: Partial<MonthlyPerformance> = {}): MonthlyPerformance {
+  return {
+    currency: 'CAD',
+    totalPercent: 0.05,
+    months: [
+      monthPerformance({
+        month: '2026-08-01',
+        asOf: '2026-08-31',
+        startValue: 0,
+        netInvested: 9_000,
+        endValue: 9_450,
+        gain: 450,
+        gainPercent: 0.05,
+      }),
+      monthPerformance({
+        month: '2026-09-01',
+        asOf: '2026-09-30',
+        startValue: 9_450,
+        netInvested: 739,
+        income: 0,
+        endValue: 10_000,
+        gain: -189,
+        gainPercent: -0.02,
+      }),
+      monthPerformance(),
+    ],
     ...overrides,
   };
 }

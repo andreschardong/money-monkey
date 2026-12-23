@@ -80,6 +80,7 @@ describe('dates', () => {
   it('formats API calendar days without shifting them across time zones', () => {
     expect(formatDate('2026-10-09')).toBe('Oct 9, 2026');
     expect(formatDate('2026-01-01', 'short')).toBe('Jan 1');
+    expect(formatDate('2026-01-01', 'month')).toBe('Jan 2026');
   });
 
   it('round-trips local dates through ISO strings', () => {

@@ -53,8 +53,13 @@ try {
 finally { Pop-Location }
 
 $sha = (git -C $root rev-parse --short=7 HEAD 2>$null)
-dotnet publish (Join-Path $root 'src\Folio.Api\Folio.Api.csproj') -c Release -r linux-x64 --self-contained true `
-    -o (Join-Path $stage 'app') "-p:SourceRevisionId=$sha" --nologo -v q
+$project = Join-Path $root 'src\Folio.Api\Folio.Api.csproj'
+# The bundled runtime follows the ASP.NET Core packages. Left alone it is whatever this PC's SDK knows about, which can
+# be an older one that security updates to the packages do not reach.
+$runtime = (Select-Xml -Path $project -XPath "//PackageReference[@Include='Microsoft.AspNetCore.Identity.EntityFrameworkCore']/@Version").Node.Value
+if (-not $runtime) { throw "No ASP.NET Core package version found in $project." }
+dotnet publish $project -c Release -r linux-x64 --self-contained true `
+    -o (Join-Path $stage 'app') "-p:SourceRevisionId=$sha" "-p:RuntimeFrameworkVersion=$runtime" --nologo -v q
 Assert-Step 'dotnet publish'
 Copy-Item -Recurse -Force (Join-Path $root 'web\dist\folio-web\browser') (Join-Path $stage 'app\wwwroot')
 # Shown by GET /api/version; the container image sets the same variable.

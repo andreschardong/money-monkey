@@ -6,6 +6,7 @@ import { AssetsPage } from './pages/assets/assets.page';
 import { EmailLinkPage } from './pages/email-link/email-link.page';
 import { HoldingPage } from './pages/holding/holding.page';
 import { MarketPage } from './pages/market/market.page';
+import { MonthlyPage } from './pages/monthly/monthly.page';
 import { OverviewPage } from './pages/overview/overview.page';
 import { PortfolioPage } from './pages/portfolio/portfolio.page';
 import { QuotesPage } from './pages/quotes/quotes.page';
@@ -42,6 +43,7 @@ describe('routes', () => {
     it.each([
       ['', 'Overview | Money Monkey', OverviewPage],
       ['assets', 'All assets | Money Monkey', AssetsPage],
+      ['monthly', 'Monthly performance | Money Monkey', MonthlyPage],
       ['quotes', 'Quotes | Money Monkey', QuotesPage],
       ['portfolios/:id', 'Portfolio | Money Monkey', PortfolioPage],
       ['portfolios/:id/holdings/:securityId', 'Holding | Money Monkey', HoldingPage],
@@ -61,6 +63,7 @@ describe('routes', () => {
       expect(signedInChildren().map((route) => route.path)).toEqual([
         '',
         'assets',
+        'monthly',
         'quotes',
         'portfolios/:id',
         'portfolios/:id/holdings/:securityId',

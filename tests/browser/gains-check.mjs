@@ -133,6 +133,11 @@ await page.getByRole('heading', { name: 'All assets' }).waitFor();
 await page.locator('table.data tbody tr').first().waitFor();
 await expectNoGains(page, 'all assets');
 
+await page.goto(`${base}/monthly`);
+await page.getByText('Gains and losses are hidden').waitFor();
+await expectNoGains(page, 'monthly performance');
+report((await page.getByRole('link', { name: 'Monthly performance' }).count()) === 0, 'the menu leaves monthly performance out');
+
 await page.goto(`${base}/portfolios/${portfolio.id}`);
 await page.locator('app-holdings-table table tbody tr').first().waitFor();
 await expectNoGains(page, 'portfolio (holdings)');

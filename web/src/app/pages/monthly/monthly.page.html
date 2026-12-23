@@ -1,0 +1,113 @@
+@if (!auth.showGains()) {
+  <app-state-message
+    heading="Monthly performance"
+    text="Gains and losses are hidden for your account, and this page shows nothing else. You can show them again on the Account page."
+  >
+    <a mat-stroked-button routerLink="/account">Go to your account</a>
+  </app-state-message>
+} @else if (failed()) {
+  <app-state-message
+    heading="Monthly performance did not load"
+    text="Money Monkey could not reach its server. Check that it is running, then try again."
+  >
+    <button mat-stroked-button (click)="retry()">Try again</button>
+  </app-state-message>
+} @else if (performance(); as p) {
+  <header class="hero" [class.refreshing]="loading()">
+    <h1 class="title">
+      Monthly performance
+      @if (!realEstate.include()) {
+        <span class="muted"> without real estate</span>
+      }
+    </h1>
+    <p class="lede">What your investments gained or lost each month, dividends included and cash left out.</p>
+    <div class="controls">
+      <app-currency-switch [value]="display.value()" (valueChange)="display.set($event)" />
+      <mat-slide-toggle class="real-estate" [checked]="realEstate.include()" (change)="realEstate.set($event.checked)">
+        Include real estate
+      </mat-slide-toggle>
+    </div>
+  </header>
+
+  <app-monthly-advice [finished]="finished()" [total]="p.totalPercent" />
+
+  @if (running(); as now) {
+    <dl class="facts">
+      <div>
+        <dt>{{ now.month | day: 'month' }} so far</dt>
+        <dd><app-change [amount]="now.gain" [percent]="now.gainPercent" [currency]="p.currency" /></dd>
+      </div>
+      <div>
+        <dt>Since {{ p.months[0].month | day: 'month' }}</dt>
+        <dd><app-change [percent]="p.totalPercent" /></dd>
+      </div>
+      @if (extremes(); as e) {
+        <div>
+          <dt>Best month, {{ e.best.month | day: 'month' }}</dt>
+          <dd><app-change [percent]="e.best.gainPercent" /></dd>
+        </div>
+        <div>
+          <dt>Worst month, {{ e.worst.month | day: 'month' }}</dt>
+          <dd><app-change [percent]="e.worst.gainPercent" /></dd>
+        </div>
+      }
+    </dl>
+
+    <section appPanel heading="Return per month">
+      <app-monthly-chart [months]="p.months" [currency]="p.currency" />
+    </section>
+
+    <section appPanel class="table-panel">
+      <div class="scroll">
+        <table class="data">
+          <thead>
+            <tr>
+              <th appSort="month" [sort]="sort" defaultDirection="desc">Month</th>
+              <th class="right hide-m" appSort="startValue" [sort]="sort" defaultDirection="desc">Start value</th>
+              <th class="right hide-m" appSort="netInvested" [sort]="sort" defaultDirection="desc">Net bought</th>
+              <th class="right hide-m" appSort="income" [sort]="sort" defaultDirection="desc">Dividends</th>
+              <th class="right hide-s" appSort="endValue" [sort]="sort" defaultDirection="desc">End value</th>
+              <th class="right" appSort="gain" [sort]="sort" defaultDirection="desc">Gain</th>
+              <th class="right" appSort="gainPercent" [sort]="sort" defaultDirection="desc">Return</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (m of rows(); track m.month) {
+              <tr>
+                <td class="date">
+                  {{ m.month | day: 'month' }}
+                  @if (m === now) {
+                    <span class="muted small">so far</span>
+                  }
+                </td>
+                <td class="right num hide-m">{{ m.startValue | money: p.currency }}</td>
+                <td class="right num hide-m">{{ m.netInvested | money: p.currency }}</td>
+                <td class="right num hide-m">{{ m.income | money: p.currency }}</td>
+                <td class="right num hide-s">{{ m.endValue | money: p.currency }}</td>
+                <td class="right"><app-change [amount]="m.gain" [currency]="p.currency" [showArrow]="false" /></td>
+                <td class="right">
+                  @if (m.gainPercent !== null) {
+                    <app-change [percent]="m.gainPercent" [showArrow]="false" />
+                  } @else {
+                    <span class="muted">—</span>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <p class="muted small note">
+        Net bought is purchases and transfers in, less sales. The return is time-weighted: it follows how the
+        investments did whatever the amount held, so it can differ in direction from the gain in a month with a large
+        purchase or sale.
+      </p>
+    </section>
+  } @else {
+    <section appPanel>
+      <p class="muted empty">Nothing to measure yet. The months start with the first buy or transfer in.</p>
+    </section>
+  }
+} @else {
+  <app-busy label="Loading your months…" />
+}

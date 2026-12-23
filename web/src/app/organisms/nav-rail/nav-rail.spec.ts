@@ -33,6 +33,7 @@ describe('NavRail', () => {
   const preference = signal<ThemePreference>('system');
   const canInstall = signal(false);
   const version = signal<Version | null>(null);
+  const showGains = signal(true);
   const reload = vi.fn();
   const cycle = vi.fn();
   const install = vi.fn();
@@ -45,7 +46,7 @@ describe('NavRail', () => {
       providers: [
         provideRouter([]),
         { provide: MatDialog, useValue: { open } },
-        { provide: Auth, useValue: { email: signal('me@example.com') } },
+        { provide: Auth, useValue: { email: signal('me@example.com'), showGains } },
         { provide: Pwa, useValue: { canInstall, install } },
         { provide: Theme, useValue: { preference, cycle } },
         { provide: VersionStore, useValue: { value: version } },
@@ -75,6 +76,7 @@ describe('NavRail', () => {
     preference.set('system');
     canInstall.set(false);
     version.set(null);
+    showGains.set(true);
     created = undefined;
     vi.clearAllMocks();
   });
@@ -85,14 +87,29 @@ describe('NavRail', () => {
     expect(element.getAttribute('aria-label')).toBe('Main');
     expect(element.querySelector('a.brand')?.textContent).toBe('Money Monkey');
     const links = Array.from(element.querySelectorAll('a.nav-item'));
-    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/', '/assets', '/quotes', '/market', '/account']);
+    expect(links.map((a) => a.getAttribute('href'))).toEqual([
+      '/',
+      '/assets',
+      '/monthly',
+      '/quotes',
+      '/market',
+      '/account',
+    ]);
     expect(links.map((a) => a.querySelector('span')?.textContent)).toEqual([
       'Overview',
       'All assets',
+      'Monthly performance',
       'Quotes',
       'Prices and rates',
       'me@example.com',
     ]);
+  });
+
+  it('leaves monthly performance out while gains are hidden', async () => {
+    showGains.set(false);
+    const { element } = await render();
+
+    expect(element.querySelector('a[href="/monthly"]')).toBeNull();
   });
 
   it('lists each portfolio with its value and marks shared ones', async () => {

@@ -173,6 +173,25 @@ export interface History {
   points: HistoryPoint[];
 }
 
+/** What the investments did in one month, cash left out. `asOf` is the last day counted: today in the running month. */
+export interface MonthPerformance {
+  month: IsoDate;
+  asOf: IsoDate;
+  startValue: number;
+  netInvested: number;
+  income: number;
+  endValue: number;
+  gain: number;
+  gainPercent: number | null;
+}
+
+/** Oldest month first; `totalPercent` is every month compounded. */
+export interface MonthlyPerformance {
+  currency: Currency;
+  totalPercent: number | null;
+  months: MonthPerformance[];
+}
+
 export interface RealizedGain {
   transactionId: string;
   date: IsoDate;

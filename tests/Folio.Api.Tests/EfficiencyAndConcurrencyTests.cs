@@ -17,6 +17,7 @@ public class EfficiencyAndConcurrencyTests(FolioApiFactory factory)
         "/api/overview",
         "/api/overview?excludeRealEstate=true",
         "/api/overview/history?range=ALL",
+        "/api/overview/monthly",
         "/api/assets",
         "/api/assets?excludeRealEstate=true",
         "/api/portfolios",
