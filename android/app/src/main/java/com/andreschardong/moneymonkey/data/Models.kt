@@ -97,6 +97,29 @@ data class History(val currency: String, val range: String, val points: List<His
 @Serializable
 data class HistoryPoint(val date: Day, val value: Decimal, val netContributions: Decimal)
 
+/**
+ * What investments and cash did in one calendar month. [from] and [asOf] are the first and last days counted: the
+ * first month may start partway through, and the running one ends today. A server before 1.8 sends no [from].
+ * [netInvested] is money put in less money taken out. [gainPercent] is the time-weighted return as a ratio; null when
+ * nothing was held to measure.
+ */
+@Serializable
+data class MonthPerformance(
+    val month: Day,
+    val asOf: Day,
+    val startValue: Decimal,
+    val netInvested: Decimal,
+    val income: Decimal,
+    val endValue: Decimal,
+    val gain: Decimal,
+    val gainPercent: Decimal? = null,
+    val from: Day? = null,
+)
+
+/** The months from the first purchase or cash balance to today, oldest first, and their returns compounded (GET /api/overview/monthly). */
+@Serializable
+data class MonthlyPerformance(val currency: String, val totalPercent: Decimal? = null, val months: List<MonthPerformance> = emptyList())
+
 /** The ranges a chart can show, as the server names them. */
 val HISTORY_RANGES = listOf("1M", "3M", "6M", "YTD", "1Y", "3Y", "ALL")
 

@@ -5,7 +5,9 @@ as the website (a one-time email link, or a passkey) and does what the website d
 
 - **Overview:** the net worth in CAD, USD or EUR, with or without real estate, the day's move, total return and
   net deposits, the value chart (1M to All, or as a table of month ends), a line per portfolio, the splits by
-  currency, asset type and country, and the day's movers. New portfolios are created here.
+  currency, asset type and country, and the day's movers. New portfolios are created here. **Monthly performance**,
+  under the chart, shows what investments and cash did each month, with advice not to judge them by it; it needs server
+  1.8.0 or newer to count cash (1.7 leaves it out).
 - **Assets:** every holding and cash balance across the portfolios, with the portfolios each one sits in.
 - **Quotes:** look a symbol up, then its price chart, the range's change, high and low, the recent closes, and
   its dividends and splits.
@@ -96,10 +98,10 @@ Each computer has its own debug key, so a second development machine adds its fi
 | Object wiring | `AppContainer.kt` |
 | Sign-in, Account, navigation (five tabs, and every other screen pushed on top) | `ui/signin`, `ui/account`, `ui/MoneyMonkeyRoot.kt` |
 | Loading, failing and reloading, shared by the data screens | `ui/LoadingViewModel.kt`, `ui/components/LoadedBox.kt` |
-| Overview, all assets, quotes, prices and rates | `ui/overview`, `ui/assets`, `ui/quotes`, `ui/market` |
+| Overview, monthly performance, all assets, quotes, prices and rates | `ui/overview`, `ui/monthly`, `ui/assets`, `ui/quotes`, `ui/market` |
 | One portfolio with its cash, property, sharing and details forms; one holding | `ui/portfolio`, `ui/holding` |
 | The transaction form, the security search and the transaction list | `ui/transaction` |
-| Charts drawn on a Compose canvas (no chart library) | `ui/components/Charts.kt`, `ValueChart.kt`, `PriceChart.kt` |
+| Charts drawn on a Compose canvas (no chart library) | `ui/components/Charts.kt`, `ValueChart.kt`, `PriceChart.kt`, `MonthlyChart.kt` |
 | Figures, rows, form fields and their formatting | `ui/components`, `ui/Format.kt` |
 | Home-screen widget (Glance), refreshed in the background (WorkManager) | `widget/` |
 
@@ -107,7 +109,7 @@ Each form is a screen of its own with a view model that validates, saves and rep
 it has written, and the data screens load again when that count has moved since they last read. The unit tests
 run the view models against a local fake server (`app/src/test/.../ui/FakeServer.kt`).
 
-The overview and the portfolio screen have previews with made-up numbers. Android Studio shows them beside the
+The overview, the monthly performance and the portfolio screen have previews with made-up numbers. Android Studio shows them beside the
 code, and a debug build can open one on a device without signing in:
 
 ```powershell

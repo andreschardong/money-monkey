@@ -65,7 +65,7 @@ import java.time.LocalDate
 /**
  * Everything you hold: the net worth and how it moved, its value over time, one line per portfolio, how it
  * splits by currency, type and country, and the day's biggest moves. [choices] is what the switches are set to;
- * [showGains] is off when the account hides gains and losses.
+ * [showGains] is off when the account hides gains and losses, which also takes away the way to the monthly returns.
  */
 @Composable
 fun OverviewScreen(
@@ -78,6 +78,7 @@ fun OverviewScreen(
     onRangeChange: (String) -> Unit,
     onOpen: (OverviewPortfolio) -> Unit,
     onCreatePortfolio: () -> Unit,
+    onOpenMonthly: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     LoadedBox(state, onReload, modifier) { data ->
@@ -107,6 +108,7 @@ fun OverviewScreen(
                         loading = refreshing,
                         showGains = showGains,
                     )
+                    if (showGains) TextButton(onClick = onOpenMonthly) { Text("Monthly performance") }
                 }
             }
 
@@ -389,6 +391,7 @@ private fun OverviewPreview() {
                 onRangeChange = {},
                 onOpen = {},
                 onCreatePortfolio = {},
+                onOpenMonthly = {},
             )
         }
     }
@@ -412,6 +415,7 @@ private fun OverviewWithoutGainsPreview() {
                 onRangeChange = {},
                 onOpen = {},
                 onCreatePortfolio = {},
+                onOpenMonthly = {},
             )
         }
     }
@@ -432,6 +436,7 @@ private fun OverviewEmptyPreview() {
                 onRangeChange = {},
                 onOpen = {},
                 onCreatePortfolio = {},
+                onOpenMonthly = {},
             )
         }
     }
