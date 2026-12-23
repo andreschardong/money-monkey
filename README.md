@@ -291,10 +291,24 @@ all the time, so the evening refresh runs on time, and a timer backs the databas
 4. Open the address, sign in with an email link, add a passkey, Account → Import the JSON exported from this PC.
 
 Updates later: step 1, then upload only `folio-release.tgz` and `install.sh` and run the script again; it backs the
-database up before swapping the app in. Logs: `journalctl -u folio -f`. Change a setting with
+database up before swapping the app in, and puts the version before it back, with its database, when the new one does
+not start. Or let the server update itself, below. Logs: `journalctl -u folio -f`. Change a setting with
 `sudo nano /etc/folio/folio.env`, then `sudo systemctl restart folio`. A backup on demand:
 `sudo runuser -u folio -- folio-backup`; put one back with `sudo folio-restore /var/backups/folio/<file>.db`. Copy a
 backup off the server now and then (`scp <user>@<server>:/var/backups/folio/<file>.db backups\`).
+
+**Let the server update itself.** `sudo /usr/local/bin/folio-update on` makes the server look for a new version every
+ten minutes and install it; `off` stops that, `now` looks once, and `status` shows what is installed and published. To
+publish a version, raise `<Version>` in `Directory.Build.props`, merge it, then tag that commit on `main`:
+`git tag v1.8.1` and `git push origin v1.8.1`. GitHub runs every check, builds the release and publishes it
+(`.github/workflows/release.yml`).
+
+- The server asks GitHub, never the other way round, so GitHub holds no address, key or password of the server, and
+  the server needs no GitHub account. Settings stay in `/etc/folio/folio.env`; the published files contain none.
+- A release is installed only if its signed proof says that this repository's release workflow built it on GitHub from
+  that tag. Anyone who can push a tag here can still put code on the server: keep two-factor sign-in on.
+- A version that does not start is taken out again and not retried by itself. `journalctl -u folio-update` tells.
+- The Android app is not published, because it carries the server's address.
 
 **Another app behind this sign-in.** `GET /api/account/session` answers 204 to a signed-in visitor and 401
 otherwise, so nginx's `auth_request` can guard another site on the same server with it. The session cookie has to

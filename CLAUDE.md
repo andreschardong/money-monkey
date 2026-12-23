@@ -19,7 +19,7 @@ Project skills with the conventions to follow: `.claude/skills/angular-practices
 | Web architecture | `cd web; npm run architecture` fails on a layer importing from a layer above it, or a component without its spec. |
 | Browser checks | `cd tests/browser; npm run account`, `trading`, `suggestions`, `sharing`, `mobile`, `pwa`, `charts`, `gains`, `country`, `realestate`, `screens` against `http://localhost:8090` with registration open (below) |
 | Local container | `docker compose up -d --build app` (database and Mailpit stay up); `docker compose restart app` resets the email rate limiter |
-| Server (live) | `.\deploy\server\build.ps1`, upload `release\folio-release.tgz` and `deploy\server\install.sh` to the server's `/tmp`, run `sudo bash /tmp/install.sh` there; README "On a server of your own". Server commands are the owner's to run unless asked otherwise. |
+| Server (live) | `.\deploy\server\build.ps1`, upload `release\folio-release.tgz` and `deploy\server\install.sh` to the server's `/tmp`, run `sudo bash /tmp/install.sh` there; README "On a server of your own". Or push a tag `v<Version>` on `main`: `.github/workflows/release.yml` publishes it and a server with `folio-update on` installs it. The repository and its logs are public: no secret, host name or APK in a workflow. Server commands are the owner's to run unless asked otherwise. |
 | Azure (retired) | `.\deploy\azure\push-image.ps1` then `.\deploy\azure\deploy.ps1 -Image <printed tag>`; kept as an alternative, no longer deployed. |
 
 ## Rules
