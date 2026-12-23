@@ -173,9 +173,13 @@ export interface History {
   points: HistoryPoint[];
 }
 
-/** What the investments did in one month, cash left out. `asOf` is the last day counted: today in the running month. */
+/**
+ * What investments and cash did in one month. `from` and `asOf` are the first and last days counted: the first month
+ * may start partway through, and the running one ends today. `netInvested` is money put in less money taken out.
+ */
 export interface MonthPerformance {
   month: IsoDate;
+  from: IsoDate;
   asOf: IsoDate;
   startValue: number;
   netInvested: number;

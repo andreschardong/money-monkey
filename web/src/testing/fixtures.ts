@@ -228,6 +228,7 @@ export function history(overrides: Partial<History> = {}): History {
 export function monthPerformance(overrides: Partial<MonthPerformance> = {}): MonthPerformance {
   return {
     month: '2026-10-01',
+    from: overrides.month ?? '2026-10-01',
     asOf: '2026-10-30',
     startValue: 10_000,
     netInvested: 0,
@@ -247,6 +248,7 @@ export function monthlyPerformance(overrides: Partial<MonthlyPerformance> = {}):
     months: [
       monthPerformance({
         month: '2026-08-01',
+        from: '2026-08-10',
         asOf: '2026-08-31',
         startValue: 0,
         netInvested: 9_000,

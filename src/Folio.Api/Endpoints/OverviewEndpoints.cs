@@ -15,7 +15,7 @@ public static class OverviewEndpoints
         var group = api.MapGroup("/overview").WithTags("Overview");
         group.MapGet("/", Get);
         group.MapGet("/history", History);
-        group.MapGet("/monthly", MonthlyAsync).WithSummary("How the investments did in each calendar month, cash left out");
+        group.MapGet("/monthly", MonthlyAsync).WithSummary("How investments and cash did in each calendar month");
     }
 
     /// <param name="excludeRealEstate">Leave real-estate portfolios out of every figure, to read net worth as liquid investments only.</param>
@@ -146,17 +146,20 @@ public static class OverviewEndpoints
             return Problems.BadRequest("The display currency must be CAD, USD or EUR.");
 
         var portfolios = await db.Portfolios.IncludedAsync(excludeRealEstate, ct);
-        var transactions = await calculator.LoadTransactionsAsync(portfolios.Select(p => p.Id).ToList(), ct);
+        var ids = portfolios.Select(p => p.Id).ToList();
+        var transactions = await calculator.LoadTransactionsAsync(ids, ct);
+        var cash = await calculator.LoadCashAsync(ids, ct);
         var inputs = portfolios
-            .Select(p => new LedgerInput(p.BaseCurrency, transactions[p.Id].Select(t => t.ToLedgerEntry()).ToList(), CashLedger.Empty))
+            .Select(p => new LedgerInput(p.BaseCurrency, transactions[p.Id].Select(t => t.ToLedgerEntry()).ToList(), cash[p.Id]))
             .ToList();
-        var entries = inputs.SelectMany(i => i.Entries).ToList();
-        if (MonthlyPerformance.FirstPurchase(entries) is not { } first)
+        if (MonthlyPerformance.Start(inputs) is not { } first)
             return TypedResults.Ok(new MonthlyPerformanceDto(display, null, []));
 
         var today = calculator.Today;
+        var entries = inputs.SelectMany(i => i.Entries).ToList();
         var prices = await calculator.LoadPricesAsync(entries.Select(e => e.SecurityId).OfType<Guid>().Distinct().ToList(), first, today, ct);
-        await calculator.EnsureRatesAsync(entries.Select(e => e.Currency).Concat(inputs.Select(i => i.BaseCurrency)).Append(display), first, ct);
+        var currencies = entries.Select(e => e.Currency).Concat(inputs.SelectMany(i => i.Cash.Currencies.Append(i.BaseCurrency))).Append(display);
+        await calculator.EnsureRatesAsync(currencies, first, ct);
         var fx = await calculator.LoadFxAsync(first, today, ct);
 
         var months = MonthlyPerformance.Build(inputs, display, today, prices, fx);
@@ -164,7 +167,7 @@ public static class OverviewEndpoints
             display,
             Ratio(MonthlyPerformance.Compound(months)),
             months.Select(m => new MonthPerformanceDto(
-                m.Month, m.AsOf, Money(m.StartValue), Money(m.NetInvested), Money(m.Income), Money(m.EndValue), Money(m.Gain), Ratio(m.Return))).ToList()));
+                m.Month, m.From, m.AsOf, Money(m.StartValue), Money(m.NetInvested), Money(m.Income), Money(m.EndValue), Money(m.Gain), Ratio(m.Return))).ToList()));
     }
 
     private static void Add(Dictionary<string, decimal> slices, string key, decimal value) =>

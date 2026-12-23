@@ -16,7 +16,7 @@ import { Panel } from '../../molecules/panel/panel';
 import { StateMessage } from '../../molecules/state-message/state-message';
 import { MonthlyChart } from '../../organisms/monthly-chart/monthly-chart';
 
-/** How the investments did month by month, under advice not to read much into it. */
+/** How investments and cash did month by month, under advice not to read much into it. */
 @Component({
   selector: 'app-monthly-page',
   imports: [

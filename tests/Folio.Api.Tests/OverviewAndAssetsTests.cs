@@ -321,10 +321,34 @@ public class OverviewAndAssetsTests(FolioApiFactory factory)
         monthly.TotalPercent.ShouldBe(0.089m);
         monthly.Months.ShouldBe(
         [
-            new MonthPerformanceDto(new DateOnly(2026, 8, 1), new DateOnly(2026, 8, 31), 0m, 1_000m, 0m, 1_100m, 100m, 0.1m),
-            new MonthPerformanceDto(new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 30), 1_100m, 0m, 0m, 990m, -110m, -0.1m),
-            new MonthPerformanceDto(new DateOnly(2026, 10, 1), Today, 990m, 0m, 0m, 1_089m, 99m, 0.1m),
+            new MonthPerformanceDto(new DateOnly(2026, 8, 1), new DateOnly(2026, 8, 3), new DateOnly(2026, 8, 31), 0m, 1_000m, 0m, 1_100m, 100m, 0.1m),
+            new MonthPerformanceDto(new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 30), 1_100m, 0m, 0m, 990m, -110m, -0.1m),
+            new MonthPerformanceDto(new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 1), Today, 990m, 0m, 0m, 1_089m, 99m, 0.1m),
         ]);
+    }
+
+    [Fact]
+    public async Task WhenCashIsHeld_ShouldEndTheMonthsAtTheOverviewsTotalWithoutCallingItAGain()
+    {
+        var (client, _) = await factory.NewAccountAsync();
+        var investing = await client.CreatePortfolioAsync("Investing");
+        var security = await factory.SeedSecurityAsync();
+        await factory.SeedPricesAsync(security.Id, (new DateOnly(2026, 9, 1), 100m));
+        await HoldAsync(client, investing, security, 10, 100m, "2026-09-01");
+        (await client.PutJsonAsync($"/api/portfolios/{investing}/cash", new SetCashRequest("CAD", 400m, new DateOnly(2026, 8, 20), null))).EnsureSuccessStatusCode();
+        (await client.PutJsonAsync($"/api/portfolios/{investing}/cash", new SetCashRequest("CAD", 700m, new DateOnly(2026, 9, 15), null))).EnsureSuccessStatusCode();
+
+        var monthly = await client.GetJsonAsync<MonthlyPerformanceDto>("/api/overview/monthly");
+        var overview = await client.GetJsonAsync<OverviewDto>("/api/overview");
+
+        monthly.Months.Select(m => (m.From, m.NetInvested, m.EndValue, m.Gain)).ShouldBe(
+        [
+            (new DateOnly(2026, 8, 20), 400m, 400m, 0m),
+            (new DateOnly(2026, 9, 1), 1_300m, 1_700m, 0m),
+            (new DateOnly(2026, 10, 1), 0m, 1_700m, 0m),
+        ]);
+        monthly.TotalPercent.ShouldBe(0m);
+        overview.TotalValue.ShouldBe(1_700m);
     }
 
     [Fact]
