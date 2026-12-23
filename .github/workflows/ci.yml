@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Run again by release.yml before a version is published.
+  workflow_call:
+
+permissions:
+  contents: read
 
 jobs:
   api:
@@ -60,6 +65,27 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: docker build --build-arg GIT_SHA=${{ github.sha }} --build-arg BUILD_DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ) -t money-monkey .
+
+  server:
+    name: Server release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+        working-directory: web
+      - run: shellcheck deploy/server/*.sh
+      - run: ./deploy/server/build.ps1 -AppOnly
+        shell: pwsh
+      # Installs it on this machine, then plays through a refused, a good and a failing update.
+      - run: sudo THROWAWAY_MACHINE=yes bash deploy/server/test-install.sh
 
   android:
     name: Android app

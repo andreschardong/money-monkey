@@ -9,6 +9,9 @@
 
     Both files go to the server's /tmp; install.sh reads the settings on the first install only, and later the
     server's own /etc/folio/folio.env is the one to edit.
+
+    The archive also carries install.sh and the version, for a server that updates itself (folio-update). With -AppOnly
+    neither .env nor folio.env is read or written, so nothing private is near the build: GitHub builds releases that way.
 .EXAMPLE
     .\deploy\server\build.ps1
     scp release\folio-release.tgz release\folio.env deploy\server\install.sh <user>@<server>:/tmp/
@@ -21,17 +24,19 @@ param(
     [string] $AllowedEmails,
     # Where the session cookie goes: empty for this host only, or a parent domain (example.com) so another app on a
     # name under it can use this sign-in.
-    [string] $CookieDomain = ''
+    [string] $CookieDomain = '',
+    # Only the archive: no settings are read or written.
+    [switch] $AppOnly
 )
 
 $ErrorActionPreference = 'Stop'
-$root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+$root = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 $release = Join-Path $root 'release'
 $stage = Join-Path $release 'server'
 
 $dotEnv = @{}
 $envFile = Join-Path $root '.env'
-if (Test-Path $envFile) {
+if (-not $AppOnly -and (Test-Path $envFile)) {
     foreach ($line in Get-Content $envFile) {
         if ($line -match '^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$') { $dotEnv[$Matches[1]] = $Matches[2] }
     }
@@ -53,7 +58,7 @@ try {
 finally { Pop-Location }
 
 $sha = (git -C $root rev-parse --short=7 HEAD 2>$null)
-$project = Join-Path $root 'src\Folio.Api\Folio.Api.csproj'
+$project = Join-Path $root 'src/Folio.Api/Folio.Api.csproj'
 # The bundled runtime follows the ASP.NET Core packages. Left alone it is whatever this PC's SDK knows about, which can
 # be an older one that security updates to the packages do not reach.
 $runtime = (Select-Xml -Path $project -XPath "//PackageReference[@Include='Microsoft.AspNetCore.Identity.EntityFrameworkCore']/@Version").Node.Value
@@ -61,13 +66,27 @@ if (-not $runtime) { throw "No ASP.NET Core package version found in $project." 
 dotnet publish $project -c Release -r linux-x64 --self-contained true `
     -o (Join-Path $stage 'app') "-p:SourceRevisionId=$sha" "-p:RuntimeFrameworkVersion=$runtime" --nologo -v q
 Assert-Step 'dotnet publish'
-Copy-Item -Recurse -Force (Join-Path $root 'web\dist\folio-web\browser') (Join-Path $stage 'app\wwwroot')
+Copy-Item -Recurse -Force (Join-Path $root 'web/dist/folio-web/browser') (Join-Path $stage 'app/wwwroot')
 # Shown by GET /api/version; the container image sets the same variable.
-[IO.File]::WriteAllText((Join-Path $stage 'app\build.env'), "App__BuiltAt=$((Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ'))`n")
+[IO.File]::WriteAllText((Join-Path $stage 'app/build.env'), "App__BuiltAt=$((Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ'))`n")
+# Read on the server by folio-update, to tell whether a release is newer than what is installed.
+$version = (Select-Xml -Path (Join-Path $root 'Directory.Build.props') -XPath '//Version').Node.InnerText
+[IO.File]::WriteAllText((Join-Path $stage 'app/version.txt'), "$version`n")
+Copy-Item (Join-Path $PSScriptRoot 'install.sh') $stage
 
 $archive = Join-Path $release 'folio-release.tgz'
-tar -czf $archive -C $stage app
-Assert-Step 'tar'
+# From inside the folder and by relative names: GNU tar takes the colon in C:\ for the name of another machine.
+Push-Location $stage
+try {
+    tar -czf ../folio-release.tgz app install.sh
+    Assert-Step 'tar'
+}
+finally { Pop-Location }
+
+if ($AppOnly) {
+    Write-Host "Built $archive ($version, $([math]::Round((Get-Item $archive).Length / 1MB)) MB)."
+    return
+}
 
 # --- Its settings ------------------------------------------------------------------------------------------------
 $settings = Join-Path $release 'folio.env'
