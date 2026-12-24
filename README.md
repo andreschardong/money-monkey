@@ -199,8 +199,8 @@ every download, goes to the server.
 | Migrations | One set per database, both applied on start-up, so a schema change is added twice: `dotnet ef migrations add <Name> --project src/Folio.Api --context FolioDbContext --output-dir Data/Migrations` for PostgreSQL, then, with `$env:Database__Provider='Sqlite'`, `dotnet ef migrations add <Name> --project src/Folio.Api --context SqliteFolioDbContext --output-dir Data/Migrations/Sqlite` |
 
 The version number lives in `Directory.Build.props` (`<Version>`); bump it for a release. The API reports it at
-`/api/version` together with the commit and build time the image was built with, and the app shows it at the
-bottom of the navigation and on the Account page. Builds made by `deploy/server/build.ps1`,
+`/api/version` together with the commit and build time the image was built with, and the app shows it, with the
+build time, at the bottom of the navigation and on the Account page. Builds made by `deploy/server/build.ps1`,
 `deploy/azure/push-image.ps1` or CI carry the commit and build time; a plain `docker compose up --build` doesn't pass them, so the local app shows the version
 alone.
 

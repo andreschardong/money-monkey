@@ -5,6 +5,7 @@ import { Router, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { Auth } from '../../core/auth';
 import { registerIcons } from '../../core/icons';
+import { formatDateTime } from '../../core/format';
 import { MarketStatus, PortfolioSummary, Version } from '../../core/models';
 import { Pwa } from '../../core/pwa';
 import { MarketStatusStore, PortfolioList, VersionStore } from '../../core/stores';
@@ -245,7 +246,7 @@ describe('NavRail', () => {
     expect(install).toHaveBeenCalledTimes(1);
   });
 
-  it('shows the version, with the commit as its tooltip when known', async () => {
+  it('shows the version, with when it was built and the commit as its tooltip when known', async () => {
     const { fixture, element } = await render();
     expect(element.querySelector('a.version')).toBeNull();
 
@@ -257,5 +258,11 @@ describe('NavRail', () => {
     version.set({ version: '1.4.0', commit: '0d02bd0', builtAt: null });
     await fixture.whenStable();
     expect(element.querySelector('a.version')?.getAttribute('title')).toBe('Built from commit 0d02bd0');
+
+    version.set({ version: '1.4.0', commit: null, builtAt: '2026-10-23T12:00:00Z' });
+    await fixture.whenStable();
+    expect(element.querySelector('a.version')?.textContent).toBe(
+      `v1.4.0 · built ${formatDateTime('2026-10-23T12:00:00Z')}`,
+    );
   });
 });
